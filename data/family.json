@@ -116,7 +116,7 @@
       "birth_date": "2006-07-24",
       "death_date": null,
       "education": "",
-      "career": "",
+      "career": "Pages管理员通道测试",
       "phone": "",
       "address": "",
       "bio": "",
@@ -2314,8 +2314,7 @@
         "totalIncense": 9,
         "totalWine": 12,
         "totalOfferings": 19
-      },
-      "updatedAt": "2026-12-10T08:39:16.331Z"
+      }
     },
     {
       "key": "memorial_visitor_logs",
@@ -2524,8 +2523,7 @@
           "timestamp": "2026-12-10T08:39:16.331Z",
           "date": "2026/12/10"
         }
-      ],
-      "updatedAt": "2026-12-10T08:39:16.331Z"
+      ]
     }
   ]
 }
