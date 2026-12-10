@@ -254,21 +254,130 @@ const DB = (() => {
       });
     });
 
-    // 4. 找出所有根（无父无母，且不是任何人的配偶）
-    const spouseOfSomeone = new Set();
-    spouseLink.forEach((set, mid) => set.forEach(sid => spouseOfSomeone.add(sid)));
+    // 4. 计算「家族连通分量」
+    //    父子边 + 配偶边构成无向图，用并查集求分量。
+    //    每个分量选一个代表作为树根，保证任何成员都不会因为
+    //    「既是配偶又无父母」而被判定为非根而丢失整支后代。
+    const uf = new Map();
+    const ufFind = x => {
+      if (!uf.has(x)) { uf.set(x, x); return x; }
+      let r = x;
+      while (uf.get(r) !== r) r = uf.get(r);
+      let cur = x;
+      while (uf.get(cur) !== cur) { const next = uf.get(cur); uf.set(cur, r); cur = next; }
+      return r;
+    };
+    const ufUnion = (a, b) => {
+      const ra = ufFind(a), rb = ufFind(b);
+      if (ra !== rb) uf.set(ra, rb);
+    };
 
-    let roots = members
-      .filter(m => !hasParent.has(m.id) && !spouseOfSomeone.has(m.id))
-      .map(m => map[m.id]);
+    members.forEach(m => {
+      if (m.father_id && map[m.father_id]) ufUnion(m.id, m.father_id);
+      if (m.mother_id && map[m.mother_id]) ufUnion(m.id, m.mother_id);
+    });
+    spouseLink.forEach((set, mid) => set.forEach(sid => ufUnion(mid, sid)));
 
-    // 4.1 兜底：如果所有人都被判为别人的配偶（数据异常），仍要保住根
-    if (roots.length === 0) {
-      roots = members.filter(m => !hasParent.has(m.id)).map(m => map[m.id]);
+    // 按分量归组
+    const components = new Map();
+    members.forEach(m => {
+      const r = ufFind(m.id);
+      if (!components.has(r)) components.set(r, []);
+      components.get(r).push(m);
+    });
+
+    // 每个分量选一个根：优先「无父母」者，其次世代最小、生年最早
+    const roots = [];
+    components.forEach(list => {
+      const candidates = list.filter(m => !hasParent.has(m.id));
+      const pool = candidates.length ? candidates : list;
+      pool.sort((a, b) => {
+        const ga = idNum(a.generation) || 999;
+        const gb = idNum(b.generation) || 999;
+        if (ga !== gb) return ga - gb;
+        const ba = a.birth_date || '9999';
+        const bb = b.birth_date || '9999';
+        if (ba !== bb) return ba.localeCompare(bb);
+        return idNum(a.id) - idNum(b.id);
+      });
+      roots.push(map[pool[0].id]);
+    });
+
+    // 5. 节点传播：从根向下确定「谁渲染为独立节点」及其子女归属
+    //    关键规则：
+    //    · 嫁入/入赘一方没有自己的节点，只出现在配偶栏
+    //    · 夫妻的子女挂在「夫妻共同所在的节点」下，否则该支后代会整体丢失
+    const childIndex = new Map(); // parentId -> [childId]
+    const addChild = (pid, cid) => {
+      if (!pid || !map[pid]) return;
+      if (!childIndex.has(pid)) childIndex.set(pid, []);
+      const arr = childIndex.get(pid);
+      if (!arr.some(c => sameId(c, cid))) arr.push(cid);
+    };
+    members.forEach(m => {
+      addChild(m.father_id, m.id);
+      addChild(m.mother_id, m.id);
+    });
+
+    const isNode = new Set();
+    const anchorOf = new Map();
+    const queue = [];
+    roots.forEach(r => { isNode.add(r.id); queue.push(r.id); });
+
+    while (queue.length) {
+      const nid = queue.shift();
+      const anchor = map[nid];
+
+      // 候选子女：自身子女 + 配偶的子女（夫妻共有子女）
+      const candidates = new Map(); // childId -> 归属节点
+      (childIndex.get(nid) || []).forEach(cid => { if (!candidates.has(cid)) candidates.set(cid, nid); });
+      (anchor.spouses || []).forEach(sp => {
+        (childIndex.get(sp.id) || []).forEach(cid => { if (!candidates.has(cid)) candidates.set(cid, nid); });
+      });
+
+      candidates.forEach((anchorId, cid) => {
+        if (isNode.has(cid)) return;
+        const child = map[cid];
+        // 父系优先：若父亲本身也是节点，则该子女归父亲那一支处理
+        if (child.father_id && isNode.has(child.father_id) && !sameId(child.father_id, anchorId)) return;
+        isNode.add(cid);
+        anchorOf.set(cid, anchorId);
+        queue.push(cid);
+      });
     }
 
-    // 5. 多个根 → 按出生年排序，作为并列的始祖分支保留（不再丢弃）
+    // 6. 重建 children：按最终归属挂载
+    Object.keys(map).forEach(k => { map[k].children = []; });
+    anchorOf.forEach((anchorId, cid) => {
+      map[anchorId].children.push(map[cid]);
+    });
+
+    // 6.1 收集「作为配偶栏展示」的成员（其子女已挂到夫妻节点下）
+    const shownAsSpouse = new Set();
+    Object.keys(map).forEach(k => {
+      map[k].spouses.forEach(s => shownAsSpouse.add(s.id));
+    });
+
+    // 6.2 兜底：既非节点、也不在配偶栏的成员（父母均不在树上）→ 各自成为独立根
+    const orphanRoots = members.filter(m => !isNode.has(m.id) && !shownAsSpouse.has(m.id));
+    orphanRoots.forEach(m => {
+      isNode.add(m.id);
+      roots.push(map[m.id]);
+      (childIndex.get(m.id) || []).forEach(cid => {
+        if (!isNode.has(cid)) { isNode.add(cid); anchorOf.set(cid, m.id); map[m.id].children.push(map[cid]); }
+      });
+    });
+
+    // 7. 配偶栏：排除本身已有独立节点的成员，避免重复展示
+    Object.keys(map).forEach(k => {
+      map[k].spouses = map[k].spouses.filter(s => !isNode.has(s.id));
+    });
+
+    // 8. 多个根 → 按世代/出生年排序，作为并列的始祖分支保留
     roots.sort((a, b) => {
+      const ga = idNum(a.generation) || 999;
+      const gb = idNum(b.generation) || 999;
+      if (ga !== gb) return ga - gb;
       const ya = a.birth_date ? parseInt(String(a.birth_date).slice(0, 4), 10) : 9999;
       const yb = b.birth_date ? parseInt(String(b.birth_date).slice(0, 4), 10) : 9999;
       return (ya || 9999) - (yb || 9999) || idNum(a.id) - idNum(b.id);

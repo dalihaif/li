@@ -109,7 +109,7 @@ const FamilyTree = (() => {
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const nd = Math.sqrt(dx * dx + dy * dy);
         if (touchDist > 0) {
-          scale = Math.max(0.25, Math.min(3, scale * (nd / touchDist)));
+          scale = Math.max(0.08, Math.min(3, scale * (nd / touchDist)));
           applyTransform();
         }
         touchDist = nd;
@@ -147,7 +147,7 @@ const FamilyTree = (() => {
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
     const ds = -e.deltaY * 0.0012;
-    const ns = Math.max(0.25, Math.min(3, scale + ds));
+    const ns = Math.max(0.08, Math.min(3, scale + ds));
     const wx = (mx - offsetX) / scale;
     const wy = (my - offsetY) / scale;
     scale = ns;
@@ -583,14 +583,24 @@ const FamilyTree = (() => {
     layoutAndRender();
   }
 
-  function zoomIn() {
-    scale = Math.min(3, scale + 0.2);
+  /* 以容器中心为锚点缩放，保证放大后内容仍在视野内 */
+  function zoomBy(delta) {
+    if (!container) return;
+    const cw = container.clientWidth / 2;
+    const ch = container.clientHeight / 2;
+    const ns = Math.max(0.08, Math.min(3, scale + delta));
+    if (ns === scale) return;
+    // 保持锚点处的树坐标不变
+    const tx = (cw - offsetX) / scale;
+    const ty = (ch - offsetY) / scale;
+    scale = ns;
+    offsetX = cw - tx * scale;
+    offsetY = ch - ty * scale;
     applyTransform();
   }
-  function zoomOut() {
-    scale = Math.max(0.25, scale - 0.2);
-    applyTransform();
-  }
+
+  function zoomIn() { zoomBy(0.2); }
+  function zoomOut() { zoomBy(-0.2); }
   function fitToScreen(keepScale) {
     if (allNodes.length === 0 || !container) return;
     const cw = container.offsetWidth;
