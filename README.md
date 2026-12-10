@@ -2,44 +2,55 @@
 
 纯前端家族族谱管理系统，**数据存储在 GitHub 仓库**（通过 GitHub API 读写），无需自建服务器。部署到 GitHub Pages 后，家人即可在线访问。
 
-![纯前端](https://img.shields.io/badge/纯前端-HTML%2FCSS%2FJS-green) ![GitHub API](https://img.shields.io/badge/数据存储-GitHub%20API-blue) ![隐私](https://img.shields.io/badge/隐私-仓库私有-orange)
+![纯前端](https://img.shields.io/badge/纯前端-HTML%2FCSS%2FJS-green) ![GitHub API](https://img.shields.io/badge/数据存储-GitHub%20API-blue) ![隐私](https://img.shields.io/badge/隐私-仓库私有-orange) ![零依赖](https://img.shields.io/badge/图表-原生Canvas-orange)
 
 ---
 
 ## ✨ 功能特性
 
 ### 🏠 首页 Dashboard
-- 家族总人数、男女比例、在世/已故统计
-- 最近加入成员展示
-- 快捷功能入口（家族树、祭奠堂、导入数据等）
+- 家族总人数、男女比例、在世/已故、世代跨度、平均年龄
+- **李氏字辈**展示（圆形字辈诗 + 郡望），可直接编辑
+- 最近加入成员、**家族公告速览**
+- 快捷功能入口（家族树、世系表、祭奠堂、导入导出）
 
 ### 👥 成员管理
-- 支持完整的成员信息录入：**姓名、性别、生日、逝世日期、字、号、祖籍/郡望、辈分字、民族、学历、职业、电话、地址、个人简介**
-- 家族关系管理：**父亲、母亲、配偶**（支持二婚，多配偶记录）
-- 头像上传（图片压缩存储）
-- 搜索、按性别/在世状态筛选
-- 导入 / 导出 JSON 备份
+- 完整成员信息：**姓名、性别、生日、逝世日期、字、号、祖籍/郡望、辈分字、民族、学历、职业、电话、地址、个人简介、安葬地**
+- 家族关系：**父亲、母亲、配偶**（配偶支持**多选**，可记录二婚/继配）
+- 头像上传（自动压缩至 200px）
+- 搜索（姓名/字/号/职业/地址/简介）、按**性别 / 在世状态 / 世代**筛选
+- 循环关系校验（不能把自己的后代设为父母、不能选择自己为配偶）
+- 删除成员时自动级联清理他人的父/母/配偶引用
 
 ### 🌳 家族树
-- **HTML + SVG 树状图**渲染，视觉效果清晰
-- 夫妻同框显示（主成员 + 配偶列表合并于同一节点）
-- 支持二婚（继配标注）
-- 鼠标拖拽平移、滚轮缩放、自适应居中
-- 展开 / 收起子树
+- **HTML + SVG** 树状图渲染，父子严格对齐，连线随缩放实时重算
+- 夫妻同框显示（主成员 + 配偶列表，支持继配标注）
+- 鼠标拖拽平移、滚轮缩放、**自适应整树居中**
+- 展开 / 收起子树，一键展开或收起全部
+- **多始祖分支并列展示**，不再只保留一棵
+
+### 📜 世系表（新增）
+- 按世代从上至下排列的宗谱表格，**可直接打印装订成册**
+- 每代含：姓名、世代、父子关系、配偶、生卒年月、排行/郡望
+- 关键词筛选、**导出 CSV**（Excel 可直接打开）
+- 打印专用样式（隐藏导航与工具栏）
 
 ### 🙏 祭奠堂
-- **点蜡烛**（最多 3 支，金色火焰动画）
-- **上香**（最多 3 支，烟雾动画）
-- **敬酒**（无限累计）
-- **上贡品**（最多 5 种：🍎🍵🍶🍰💐）
-- 每次操作触发**祝福文字特效**（金色大字动画）
-- 累计供奉次数统计
+- **点蜡烛 / 上香 / 敬酒 / 上贡品**（烛光摇曳、香烟缭绕、花瓣飘落特效）
+- 竖版牌位（按世代排序），点击牌位查看成员详情
+- 累计供奉次数统计，数据落库持久化
 
-### 📃 其他功能
-- **留言板**：家族成员留言记录
-- **家训管理**：家族格言、家训条目
-- **公告栏**：家族公告发布
-- **统计页面**：人数趋势、性别比例、世代分布图表
+### 📊 统计
+- **原生 Canvas 图表，零 CDN 依赖**（国内访问稳定）：世代分布、性别比例、年龄分布、在世/已故
+- 世代跨度、平均年龄等扩展指标
+- **操作日志**（成员增删改全部落库记录，可清空）
+- JSON 导出 / 导入
+
+### 📃 其他
+- **留言板**：家族成员留言
+- **家训管理**：家族格言、家训条目（支持作者署名）
+- **公告栏**：家族公告，支持**置顶**
+- **访客计数器**：本地不蒜子替代版（站点 PV/UV + 本页 PV）
 
 ---
 
@@ -47,41 +58,52 @@
 
 | 类别 | 技术 |
 |------|------|
-| 前端 | 原生 HTML5 / CSS3 / JavaScript（ES6+） |
+| 前端 | 原生 HTML5 / CSS3 / JavaScript（ES6+），零运行时依赖 |
 | 数据存储 | GitHub 仓库 `data/family.json`（GitHub API 读写） |
-| 图表 | Chart.js（统计页面） |
+| 图表 | **原生 Canvas 2D**（自研 `js/chartkit.js`，不依赖 Chart.js CDN） |
 | 架构 | MPA（多页面应用），共享 `common.js + db.js + app.js` |
 | 部署 | GitHub Pages（静态页面）+ GitHub API（数据读写） |
 
-**零后端、零数据库** — 数据存在你的 GitHub 仓库里，完全由你掌控。
+**零后端、零数据库、零 CDN** — 数据存在你的 GitHub 仓库里，完全由你掌控。
 
 ---
 
 ## 📁 文件结构
 
 ```
-lishi-zupu/
-├── index.html          # 首页（统计概览）
+li/
+├── index.html          # 首页（统计概览 + 字辈 + 公告速览）
 ├── members.html       # 成员管理
 ├── tree.html          # 家族树
+├── lineage.html       # 世系表（新增，打印 / 导出 CSV）
 ├── memorial.html      # 祭奠堂
 ├── messages.html      # 留言板
-├── mottos.html      # 家训管理
-├── notices.html      # 公告栏
-├── stats.html        # 统计分析
-├── settings.html      # ⚙️ GitHub 仓库配置
+├── mottos.html        # 家训管理
+├── notices.html       # 公告栏
+├── stats.html         # 统计分析（原生图表 + 操作日志）
+├── settings.html      # ⚙️ GitHub 仓库配置 + 特效开关 + 数据概览
+├── test-api.html      # GitHub API 连接测试（调试用）
 ├── css/
 │   ├── common.css     # 通用样式（导航栏、弹窗、表单）
-│   └── style.css     # 主题样式（家谱配色、卡片、家族树）
+│   ├── style.css      # 主题样式（家谱配色、卡片、家族树、世系表、图表）
+│   └── dashboard.css  # 首页快捷功能区
 ├── js/
-│   ├── common.js      # 通用工具函数
+│   ├── common.js      # 通用工具（导航、弹窗、页面名识别）
 │   ├── github-api.js  # GitHub API 封装（读写仓库文件）
-│   ├── db.js          # 数据层（通过 GitHub API 操作数据）
-│   ├── app.js         # 核心应用逻辑（导航、弹窗、统计、导入导出）
-│   ├── tree.js        # 家族树渲染引擎（HTML+SVG 树状图）
-│   └── memorial.js    # 祭奠堂交互逻辑
-└── data/              # （仓库中自动创建）数据存储目录
-    └── family.json    # 族谱数据文件
+│   ├── db.js          # 数据层（键值表、树构建、统计、保存队列）
+│   ├── app.js         # 核心应用逻辑（CRUD、路由、渲染）
+│   ├── detail-modal.js# 成员详情弹窗（共享组件，自动注入）
+│   ├── tree.js        # 家族树渲染引擎（像素级布局 + SVG 连线）
+│   ├── lineage.js     # 世系表渲染 + CSV 导出
+│   ├── chartkit.js    # 原生 Canvas 图表库
+│   ├── effects.js     # 动态特效引擎（香火 / 烛光 / 花瓣 / 卷轴）
+│   ├── memorial.js    # 祭奠堂交互逻辑
+│   └── busuanzi.js    # 访客计数器（本地不蒜子替代版）
+├── data/
+│   └── family.json    # 族谱数据文件（成员/留言/家训/公告/日志/设置）
+├── Dockerfile         # Nginx 容器化部署（不打包 data/）
+├── nginx.conf
+└── start-server.bat   # 本地静态服务器（Python / Node 自动探测）
 ```
 
 ---
@@ -91,8 +113,8 @@ lishi-zupu/
 ### 第一步：Fork / 克隆仓库
 
 ```bash
-git clone https://github.com/dalihaif/lishi-zupu.git
-cd lishi-zupu
+git clone https://github.com/dalihaif/li.git
+cd li
 ```
 
 ### 第二步：启用 GitHub Pages
@@ -101,7 +123,7 @@ cd lishi-zupu
 2. Source 选择 `main` 分支，目录选 `/ (root)`
 3. 保存后等待 1-2 分钟，获得访问地址：
    ```
-   https://dalihaif.github.io/lishi-zupu/
+   https://dalihaif.github.io/li/
    ```
 
 ### 第三步：创建 GitHub Token
@@ -116,7 +138,7 @@ cd lishi-zupu
 2. 点击右上角 **⚙️ 设置**
 3. 填写：
    - **GitHub 用户名**：你的用户名（如 `dalihaif`）
-   - **仓库名称**：`lishi-zupu`
+   - **仓库名称**：`li`
    - **分支**：`main`
    - **Personal Access Token**：刚才复制的 Token
 4. 点击 **💾 保存配置** → 点击 **🔍 测试连接**
@@ -125,31 +147,52 @@ cd lishi-zupu
 
 在设置页面点击 **📥 初始化数据文件**，会在仓库中创建 `data/family.json`。
 
+### 本地开发
+
+双击 `start-server.bat`（自动探测 Python / Node.js），或手动：
+
+```bash
+python -m http.server 8080
+```
+
 ---
 
 ## 💾 数据说明
 
 - 所有数据存储在 GitHub 仓库的 `data/family.json` 文件中
 - 每次保存 = 一次 Git Commit（可在仓库 Commits 记录中查看修改历史）
+- 保存采用**去抖 + 串行队列**，连续操作合并为一次提交，避免产生大量碎片 commit
 - 建议定期使用设置页面的 **📤 导出备份** 功能下载本地备份
-- 如需迁移，使用 **📥 导入备份** 功能
+- 世系表可单独 **导出 CSV** 供打印或存档
+
+### 数据结构
+
+```jsonc
+{
+  "members":  [ { "id": 1, "name": "…", "generation": 1, "father_id": null, "spouse_ids": [] } ],
+  "messages": [ { "id": 1, "author": "…", "content": "…", "created_at": "…" } ],
+  "mottos":   [ { "id": 1, "title": "…", "content": "…", "author": "…" } ],
+  "notices":  [ { "id": 1, "title": "…", "content": "…", "pinned": false } ],
+  "logs":     [ { "id": 1, "action": "添加成员", "detail": "…", "timestamp": "…" } ],
+  "settings": [ { "key": "memorial_state", "value": { … } } ]   // 键值表，UPSERT 语义
+}
+```
 
 ### 隐私建议
 
 - 仓库建议设为 **Private**（私有），只有你授权的人能访问
 - 如果是私有仓库，GitHub Token 需要 `repo` 权限才能读写数据
 - 家人访问时，需要他们各自在浏览器中填写自己的 GitHub Token
+- Docker 部署**不打包 `data/` 目录**，避免明文数据副本外泄
 
 ---
 
-## 🌐 让家人无需 Token 也能查看
+## 🐳 容器化部署（NAS / 服务器）
 
-如果你希望家人**只能查看不能编辑**，可以：
-
-1. 将 `db.js` 改为**只读模式**（不保存 Token，只读取数据）
-2. 或者部署两个版本：
-   - **公开版**（只读，GitHub Pages 自动构建）
-   - **管理版**（需 Token，本地运行或单独部署）
+```bash
+docker build -t lishi-zupu .
+docker run -d -p 8080:80 --name lishi-zupu lishi-zupu
+```
 
 ---
 
@@ -160,7 +203,7 @@ cd lishi-zupu
 | Chrome / Edge | ≥ 60 |
 | Firefox | ≥ 55 |
 | Safari | ≥ 12 |
-| 移动端 | 支持（响应式布局）|
+| 移动端 | 支持（响应式布局，含移动端汉堡菜单）|
 
 ---
 
@@ -168,6 +211,7 @@ cd lishi-zupu
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| v3.0 | 2026-12 | **大版本重构**：新增世系表页面与原生图表库；修复 settings 键值表、ID 类型、parseInt 崩溃链、头像上传失效、树布局错位、连线不跟随缩放、详情弹窗缺失等 12 项缺陷；统一页面骨架；接入本地访客计数器；数据层增加去抖队列与多根树支持 |
 | v2.0 | 2026-06 | 改为 GitHub API 存储，支持 GitHub Pages 部署 |
 | v1.0 | 2026-06 | 初始版本（IndexedDB 本地存储）|
 
@@ -181,7 +225,7 @@ MIT License — 自由使用、修改和分发。
 
 ## 🙏 致谢
 
-> 慎终追远，民德归厚矣。  
+> 慎终追远，民德归厚矣。
 > ——《论语·学而》
 
 本项目旨在用现代 Web 技术，帮助家族更好地记录和传承族谱文化。

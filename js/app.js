@@ -1,21 +1,19 @@
-﻿/* === === === === === === === === === === === === === === === === =
-   鏉庢皬瀹惰氨 - 涓诲簲鐢ㄩ€昏緫锛堝畬鏁寸増锛?
-   椤甸潰璺敱銆丆RUD銆佹暟鎹姞杞姐€乁I 娓叉煋
-   === === === === === === === === === === === === === === === === = */
+﻿/* ==========================================
+   李氏家谱 - 主应用逻辑
+   页面路由 · CRUD · 数据加载 · UI 渲染
+   ========================================== */
 
 const App = {
   currentPage: 'dashboard',
   currentMember: null,
   selectedFatherId: null,
   selectedMotherId: null,
-  selectedSpouseId: null,
+  selectedSpouseIds: [],
   _deleteId: null,
-  _lifeEventDeleteId: null,
-  _photoDeleteId: null,
-  _messageDeleteId: null,
-  _mottoDeleteId: null,
- _noticeDeleteId: null,
   _avatarData: null,
+  _avatarBound: false,
+
+  /* ========== 基础工具 ========== */
 
   showToast(msg, type) {
     const el = document.getElementById('toast');
@@ -23,12 +21,31 @@ const App = {
     el.textContent = msg;
     el.className = 'toast ' + (type || 'success');
     el.style.display = 'block';
-    setTimeout(() => el.style.display = 'none', 2500);
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
   },
+
+  esc(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>"']/g, function (c) {
+      switch (c) {
+        case '&': return '&amp;';
+        case '<': return '&lt;';
+        case '>': return '&gt;';
+        case '"': return '&quot;';
+        case "'": return '&#39;';
+      }
+      return c;
+    });
+  },
+
+  /* 兼容旧调用 */
+  _esc(s) { return this.esc(s); },
 
   calcAge(birthDate, deathDate) {
     if (!birthDate) return '?';
     const start = new Date(birthDate);
+    if (isNaN(start.getTime())) return '?';
     const end = deathDate ? new Date(deathDate) : new Date();
     let y = end.getFullYear() - start.getFullYear();
     const m = end.getMonth() - start.getMonth();
@@ -36,17 +53,14 @@ const App = {
     return y >= 0 ? y : '?';
   },
 
-  getAvatar(name) { return name ? name.charAt(0) : '?'; },
-  genderLabel(g) { return g === 'male' ? '\u7537' : '\u5973'; },
+  getAvatar(name) { return name ? String(name).charAt(0) : '?'; },
+  genderLabel(g) { return g === 'female' ? '女' : '男'; },
 
-  esc(str) {
-    if (!str) return '';
-    return String(str).replace(/[&<>"]/g, function(c) {
-      if (c === '&') return '&amp;';
-      if (c === '<') return '&lt;';
-      if (c === '>') return '&gt;';
-      return '&quot;';
-    });
+  _fmtDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   },
 
   compressImage(dataUrl, maxW, quality) {
@@ -57,8 +71,7 @@ const App = {
         if (w > maxW) { h = h * maxW / w; w = maxW; }
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
-        const ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
         resolve(c.toDataURL('image/jpeg', quality));
       };
       img.onerror = () => resolve(dataUrl);
@@ -66,84 +79,142 @@ const App = {
     });
   },
 
-  // ========== 本地访问统计 (PV/UV) ==========
+  /* ========== 本地访问统计 ========== */
+  /* 站点 PV/UV 已由 js/busuanzi.js 统一处理，这里只做兼容回填 */
+
   _initLocalStats() {
     try {
-      // PV: 每次页面加载 +1
-      let pv = parseInt(localStorage.getItem('ls_pv') || '0', 10);
-      pv += 1;
-      localStorage.setItem('ls_pv', String(pv));
-
-      // UV: 按天去重，当天首次访问 +1
-      const today = this._todayStr();
-      const lastDate = localStorage.getItem('ls_uv_date') || '';
-      let uv = parseInt(localStorage.getItem('ls_uv') || '0', 10);
-      if (lastDate !== today) {
-        uv += 1;
-        localStorage.setItem('ls_uv', String(uv));
-        localStorage.setItem('ls_uv_date', today);
-      }
-
-      // 更新页面显示
       const elPv = document.getElementById('localPv');
       const elUv = document.getElementById('localUv');
-      if (elPv) elPv.textContent = pv;
-      if (elUv) elUv.textContent = uv;
-    } catch (e) {
-      // localStorage 不可用时静默失败
-    }
+      if (elPv) elPv.textContent = document.getElementById('busuanzi_value_site_pv')?.textContent || '0';
+      if (elUv) elUv.textContent = document.getElementById('busuanzi_value_site_uv')?.textContent || '0';
+    } catch (e) { /* 静默失败 */ }
   },
 
-  _todayStr() {
-    const d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  },
-
-  // ================ Navigation ================
+  /* ========== 导航 ========== */
 
   navigateTo(pageId) {
     const pageMap = {
       'dashboard': 'index.html',
       'members': 'members.html',
       'tree': 'tree.html',
+      'lineage': 'lineage.html',
       'memorial': 'memorial.html',
-      'lifeEvents': 'life-events.html',
-      'photos': 'photos.html',
       'messages': 'messages.html',
       'mottos': 'mottos.html',
       'notices': 'notices.html',
-      'stats': 'stats.html'
+      'stats': 'stats.html',
+      'settings': 'settings.html',
     };
     window.location.href = pageMap[pageId] || 'index.html';
   },
 
   refreshAll() {
     this.loadDashboard();
-    this.showToast('\u5df2\u5237\u65b0', 'info');
+    this.showToast('已刷新', 'info');
   },
 
-  // ================ Dashboard ================
+  /* ========== Dashboard ========== */
 
   async loadDashboard() {
     try {
       const stats = await DB.getStats();
-      const ids = ['statTotal','statMale','statFemale','statAlive','statDeceased'];
+      const ids = ['statTotal', 'statMale', 'statFemale', 'statAlive', 'statDeceased'];
       const vals = [stats.total, stats.male, stats.female, stats.alive, stats.deceased];
-      ids.forEach((id,i) => {
+      ids.forEach((id, i) => {
         const el = document.getElementById(id);
         if (el) el.textContent = vals[i];
       });
+
+      // 扩展统计卡（世代数 / 平均年龄）
+      const genEl = document.getElementById('statGenerations');
+      if (genEl) genEl.textContent = stats.maxGen ? `${stats.minGen}–${stats.maxGen}代` : '—';
+      const ageEl = document.getElementById('statAvgAge');
+      if (ageEl) ageEl.textContent = stats.avgAge ? stats.avgAge + '岁' : '—';
+
       await this.loadRecentMembers();
-    } catch(e) { console.error('loadDashboard error:', e); }
-      try { await this.loadGenerationPoem(); } catch(e) { console.error('loadGenerationPoem error:', e); }
+      this._hideDataError();
+    } catch (e) {
+      console.error('loadDashboard error:', e);
+      this._showDataError(e);
+    }
+
+    try { await this.loadGenerationPoem(); } catch (e) { console.error('loadGenerationPoem error:', e); }
+    try { await this.loadNoticesPreview(); } catch (e) { /* 公告预览可选 */ }
   },
 
+  /* 数据加载失败提示（引导用户去设置仓库 / 检查 Token） */
+  _showDataError(err) {
+    let box = document.getElementById('dataErrorBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'dataErrorBox';
+      box.className = 'data-error-box';
+      const main = document.querySelector('.main-content');
+      if (main && main.firstChild) main.insertBefore(box, main.firstChild);
+      else if (main) main.appendChild(box);
+    }
+    if (!box) return;
+    const msg = (err && err.message) || '未知错误';
+    const notConfigured = /配置/.test(msg);
+    box.innerHTML =
+      '<div class="data-error-icon">⚠️</div>' +
+      '<div class="data-error-text">' +
+      '<strong>' + (notConfigured ? '尚未配置 GitHub 仓库' : '族谱数据加载失败') + '</strong>' +
+      '<span>' + this.esc(msg) + '</span>' +
+      '</div>' +
+      '<button class="btn btn-primary btn-sm" onclick="App.navigateTo(\'settings\')">前往设置</button>';
+    box.style.display = 'flex';
+  },
+
+  _hideDataError() {
+    const box = document.getElementById('dataErrorBox');
+    if (box) box.style.display = 'none';
+  },
+
+  /* 首页公告速览 */
+  async loadNoticesPreview() {
+    const box = document.getElementById('noticePreview');
+    if (!box) return;
+    const notices = await DB.getAll('notices');
+    if (!notices.length) {
+      box.innerHTML = '<div style="font-size:0.82rem;color:var(--text-muted);">暂无公告</div>';
+      return;
+    }
+    const pinned = notices.filter(n => n.pinned);
+    const list = (pinned.length ? pinned : notices).slice(0, 3);
+    box.innerHTML = list.map(n =>
+      '<div class="notice-preview-item">' +
+      '<span class="notice-preview-title">' + this.esc(n.title || '无标题') + '</span>' +
+      '<span class="notice-preview-time">' + this._fmtDate(n.created_at || n.timestamp) + '</span>' +
+      '</div>'
+    ).join('');
+  },
+
+  /* 字辈诗 / 郡望 */
   async loadGenerationPoem() {
-    // 从 IndexedDB 加载辈分诗和祖籍信息（不渲染到UI，仅缓存）
     try {
-      this._generationPoem = (await DB.get('settings', 'generation_poem'))?.value || '';
-      this._ancestralHome = (await DB.get('settings', 'ancestral_home'))?.value || '';
-    } catch(e) { /* 静默失败 */ }
+      const poem = await DB.getSetting('generation_poem');
+      const home = await DB.getSetting('ancestral_home');
+      this._generationPoem = poem || '';
+      this._ancestralHome = home || '';
+
+      const display = document.getElementById('generationPoemDisplay');
+      if (display) {
+        let html = '';
+        if (home) html += '<div class="poem-home">郡望：' + this.esc(home) + '</div>';
+        if (poem) {
+          const chars = Array.from(String(poem));
+          html += '<div class="poem-chars">';
+          chars.forEach(ch => { html += '<span class="poem-char">' + this.esc(ch) + '</span>'; });
+          html += '</div>';
+          html += '<div class="poem-hint">共 ' + chars.length + ' 代字辈</div>';
+        } else {
+          html = '<div class="poem-empty">尚未设置字辈诗</div>';
+        }
+        display.innerHTML = html;
+      }
+    } catch (e) { /* 静默失败 */ }
   },
 
   async loadRecentMembers() {
@@ -151,163 +222,210 @@ const App = {
     if (!container) return;
     try {
       const members = await DB.getAll('members');
-      if (members.length === 0) return;
-      const sorted = members.sort((a,b) => (b.id||0) - (a.id||0)).slice(0, 6);
-      container.innerHTML = sorted.map(m => {
-        const gender = m.gender === 'female' ? 'female' : 'male';
-        const genLabel = (m.generation || '?') + '\u4ee3';
-        const age = this.calcAge(m.birth_date, m.death_date);
-        const ageStr = age !== '?' ? age + '\u5c81' : '?';
-        return '<div class="member-card" onclick="App.showMemberDetail(' + m.id + ')">' +
-          '<div class="member-avatar ' + gender + '">' + this.getAvatar(m.name) + '</div>' +
-          '<div class="member-info">' +
-          '<div class="member-name">' + this.esc(m.name) + '</div>' +
-          '<div class="member-meta">' + genLabel + ' \u00b7 ' + ageStr + '</div>' +
-          '<div class="member-tags">' +
-          '<span class="tag ' + (gender==='male'?'tag-male':'tag-female') + '">' + this.genderLabel(m.gender) + '</span>' +
-          (m.death_date ? '<span class="tag tag-deceased">\u6545</span>' : '') +
-          '</div></div></div>';
-      }).join('');
-    } catch(e) { console.error('loadRecentMembers error:', e); }
+      if (members.length === 0) {
+        container.innerHTML = '<div class="empty-state"><div class="empty-icon">族</div>' +
+          '<h4>家谱尚未记录</h4><p>点击上方按钮开始记录第一位先祖</p></div>';
+        return;
+      }
+      // 按创建时间倒序（无 createdAt 时回退到 id）
+      const sorted = members.slice().sort((a, b) => {
+        const ta = a.createdAt || '';
+        const tb = b.createdAt || '';
+        if (ta && tb && ta !== tb) return tb.localeCompare(ta);
+        return DB.idNum(b.id) - DB.idNum(a.id);
+      }).slice(0, 6);
+
+      container.innerHTML = sorted.map(m => this._memberCardHTML(m)).join('');
+    } catch (e) { console.error('loadRecentMembers error:', e); }
   },
 
-  // ================ Navigation binding ================
-
-  bindNavEvents() {
-    const brand = document.getElementById('navBrand');
-    if (brand) brand.addEventListener('click', () => this.navigateTo('dashboard'));
-    document.querySelectorAll('.navbar-nav a').forEach(a => {
-      a.addEventListener('click', e => {
-        e.preventDefault();
-        this.navigateTo(a.dataset.page);
-      });
-    });
+  /* 成员卡片（成员页 / 首页共用） */
+  _memberCardHTML(m) {
+    const gender = m.gender === 'female' ? 'female' : 'male';
+    const genLabel = (m.generation || '?') + '代';
+    const age = this.calcAge(m.birth_date, m.death_date);
+    const ageStr = age !== '?' ? age + '岁' : '?';
+    return '<div class="member-card" onclick="App.showMemberDetail(' + JSON.stringify(String(m.id)) + ')">' +
+      '<div class="member-avatar ' + gender + '">' + this.esc(this.getAvatar(m.name)) + '</div>' +
+      '<div class="member-info">' +
+      '<div class="member-name">' + this.esc(m.name) + '</div>' +
+      '<div class="member-meta">' + genLabel + ' · ' + ageStr + '</div>' +
+      '<div class="member-tags">' +
+      '<span class="tag ' + (gender === 'male' ? 'tag-male' : 'tag-female') + '">' + this.genderLabel(m.gender) + '</span>' +
+      (m.death_date ? '<span class="tag tag-deceased">故</span>' : '') +
+      (m.birth_order ? '<span class="tag tag-gold">' + this.esc(m.birth_order) + '</span>' : '') +
+      '</div></div></div>';
   },
 
-  // ================ Member List ================
+  /* ========== 成员列表 ========== */
 
   async loadMembers() {
     const container = document.getElementById('memberList');
     if (!container) return;
     try {
       const members = await DB.getAll('members');
-      const searchVal = (document.getElementById('searchInput')?.value || '').toLowerCase();
+      const searchVal = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
       const genderFilter = document.querySelector('#memberFilters [data-group="gender"].active')?.dataset?.value || 'all';
       const aliveFilter = document.querySelector('#memberFilters [data-group="alive"].active')?.dataset?.value || 'all';
+      const genFilter = document.querySelector('#memberFilters [data-group="generation"].active')?.dataset?.value || 'all';
 
       let filtered = members.filter(m => {
         if (genderFilter !== 'all' && m.gender !== genderFilter) return false;
         if (aliveFilter === 'alive' && m.death_date) return false;
         if (aliveFilter === 'deceased' && !m.death_date) return false;
+        if (genFilter !== 'all' && String(m.generation) !== genFilter) return false;
         if (searchVal) {
-          const haystack = ((m.name||'') + (m.address||'') + (m.bio||'')).toLowerCase();
+          const haystack = [
+            m.name, m.address, m.bio, m.courtesy_name, m.art_name,
+            m.ancestral_home, m.career, m.education, m.ethnicity, m.birth_order,
+          ].filter(Boolean).join(' ').toLowerCase();
           if (!haystack.includes(searchVal)) return false;
         }
         return true;
       });
-      filtered.sort((a,b) => (a.generation||99) - (b.generation||99) || (b.id||0) - (a.id||0));
+
+      filtered.sort((a, b) => {
+        const ga = DB.idNum(a.generation) || 999;
+        const gb = DB.idNum(b.generation) || 999;
+        if (ga !== gb) return ga - gb;
+        const ba = a.birth_date || '9999';
+        const bb = b.birth_date || '9999';
+        if (ba !== bb) return ba.localeCompare(bb);
+        return DB.idNum(a.id) - DB.idNum(b.id);
+      });
+
+      const counter = document.getElementById('memberCount');
+      if (counter) counter.textContent = filtered.length + ' 人';
 
       if (filtered.length === 0) {
-        container.innerHTML = '<div class="empty-state"><div class="empty-icon">\u65cf</div><h4>\u6ca1\u6709\u5339\u914d\u7684\u6210\u5458</h4><p>\u8bf7\u8c03\u6574\u7b5b\u9009\u6761\u4ef6\u6216\u6dfb\u52a0\u65b0\u6210\u5458</p></div>';
+        container.innerHTML = '<div class="empty-state"><div class="empty-icon">族</div>' +
+          '<h4>没有匹配的成员</h4><p>请调整筛选条件或添加新成员</p></div>';
         return;
       }
-      container.innerHTML = filtered.map(m => {
-        const gender = m.gender === 'female' ? 'female' : 'male';
-        const genLabel = (m.generation || '?') + '\u4ee3';
-        const age = this.calcAge(m.birth_date, m.death_date);
-        return '<div class="member-card" onclick="App.showMemberDetail(' + m.id + ')">' +
-          '<div class="member-avatar ' + gender + '">' + this.getAvatar(m.name) + '</div>' +
-          '<div class="member-info">' +
-          '<div class="member-name">' + this.esc(m.name) + '</div>' +
-          '<div class="member-meta">' + genLabel + ' \u00b7 ' + (age!=='?'?age+'\u5c81':'?') + '</div>' +
-          '<div class="member-tags">' +
-          '<span class="tag ' + (gender==='male'?'tag-male':'tag-female') + '">' + this.genderLabel(m.gender) + '</span>' +
-          (m.death_date ? '<span class="tag tag-deceased">\u6545</span>' : '') +
-          '</div></div></div>';
-      }).join('');
-    } catch(e) { console.error('loadMembers error:', e); }
+      container.innerHTML = filtered.map(m => this._memberCardHTML(m)).join('');
+    } catch (e) { console.error('loadMembers error:', e); }
   },
 
-  // ================ Member form (add/edit) ================
+  /* 根据数据动态生成「世代」筛选按钮 */
+  async buildGenerationFilter() {
+    const box = document.getElementById('generationFilters');
+    if (!box) return;
+    try {
+      const members = await DB.getAll('members');
+      const gens = [...new Set(members.map(m => DB.idNum(m.generation)).filter(g => g > 0))]
+        .sort((a, b) => a - b);
+      box.innerHTML = '<button class="filter-btn active" data-group="generation" data-value="all">全部世代</button>' +
+        gens.map(g => '<button class="filter-btn" data-group="generation" data-value="' + g + '">' + g + '代</button>').join('');
+      // 新生成的按钮需要重新绑定
+      box.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#memberFilters .filter-btn[data-group="generation"]')
+            .forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          App.loadMembers();
+        });
+      });
+    } catch (e) { /* 静默失败 */ }
+  },
+
+  /* ========== 成员表单 ========== */
 
   async showMemberForm(id) {
     this.selectedFatherId = null;
     this.selectedMotherId = null;
-    this.selectedSpouseId = null;
+    this.selectedSpouseIds = [];
+    this._avatarData = null;
+
     const overlay = document.getElementById('modalOverlay');
     const title = document.getElementById('modalTitle');
     if (!overlay) return;
 
-    const resetForm = () => {
-      const safeVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-      safeVal('formId', '');
-      safeVal('formName', ''); safeVal('formGender', 'male');
-      safeVal('formGeneration', ''); safeVal('formBirthOrder', '');
-      safeVal('formEthnicity', '汉族'); safeVal('formBirthDate', '');
-      safeVal('formDeathDate', ''); safeVal('formEducation', '');
-      safeVal('formCareer', ''); safeVal('formPhone', '');
-      safeVal('formAddress', ''); safeVal('formBio', '');
-      safeVal('formCourtesyName', '');
-      safeVal('formArtName', '');
-      safeVal('formAncestralHome', '');
-      safeVal('formGenerationPoem', '');
-      safeVal('formBurialSite', '');
-      const av = document.getElementById('avatarPreview');
-      if (av) { av.className = 'member-avatar male'; av.textContent = '?'; av.style.backgroundImage = ''; }
-      this._avatarData = null;
-    };
-
-    // 隐藏详情弹窗，防止遮住编辑表单（两者 z-index 相同，详情弹窗 DOM 靠后）
+    // 隐藏详情弹窗，避免遮挡
     const detailOverlay = document.getElementById('detailModalOverlay');
     if (detailOverlay) detailOverlay.style.display = 'none';
 
+    const setVal = (elId, val) => {
+      const el = document.getElementById(elId);
+      if (el) el.value = val === null || val === undefined ? '' : val;
+    };
+
+    const resetForm = () => {
+      setVal('formId', '');
+      setVal('formName', ''); setVal('formGender', 'male');
+      setVal('formGeneration', ''); setVal('formBirthOrder', '');
+      setVal('formEthnicity', '汉族'); setVal('formBirthDate', '');
+      setVal('formDeathDate', ''); setVal('formEducation', '');
+      setVal('formCareer', ''); setVal('formPhone', '');
+      setVal('formAddress', ''); setVal('formBio', '');
+      setVal('formCourtesyName', ''); setVal('formArtName', '');
+      setVal('formAncestralHome', ''); setVal('formGenerationPoem', '');
+      setVal('formBurialSite', '');
+      const av = document.getElementById('avatarPreview');
+      if (av) {
+        av.className = 'member-avatar male';
+        av.textContent = '?';
+        av.style.backgroundImage = '';
+      }
+      this._avatarData = null;
+    };
+
     if (id) {
-      title.textContent = '\u7f16\u8f91\u6210\u5458';
+      title.textContent = '编辑成员';
       try {
         const member = await DB.get('members', id);
-        if (!member) { this.showToast('\u6210\u5458\u4e0d\u5b58\u5728', 'error'); return; }
+        if (!member) { this.showToast('成员不存在', 'error'); return; }
         this.currentMember = member;
-        document.getElementById('formId').value = id;
-        document.getElementById('formName').value = member.name || '';
-        document.getElementById('formGender').value = member.gender || 'male';
-        document.getElementById('formGeneration').value = member.generation || '';
-        document.getElementById('formBirthOrder').value = member.birth_order || '';
-        document.getElementById('formEthnicity').value = member.ethnicity || '\u6c49\u65cf';
-        document.getElementById('formBirthDate').value = member.birth_date || '';
-        document.getElementById('formDeathDate').value = member.death_date || '';
-        document.getElementById('formEducation').value = member.education || '';
-        document.getElementById('formCareer').value = member.career || '';
-        document.getElementById('formPhone').value = member.phone || '';
-        document.getElementById('formAddress').value = member.address || '';
-        document.getElementById('formBio').value = member.bio || '';
-        // 传统文化字段
-        document.getElementById('formCourtesyName').value = member.courtesy_name || '';
-        document.getElementById('formArtName').value = member.art_name || '';
-        document.getElementById('formAncestralHome').value = member.ancestral_home || '';
-        document.getElementById('formGenerationPoem').value = member.generation_poem || '';
-        document.getElementById('formBurialSite').value = member.burial_site || '';
+        setVal('formId', member.id);
+        setVal('formName', member.name || '');
+        setVal('formGender', member.gender || 'male');
+        setVal('formGeneration', member.generation || '');
+        setVal('formBirthOrder', member.birth_order || '');
+        setVal('formEthnicity', member.ethnicity || '汉族');
+        setVal('formBirthDate', member.birth_date || '');
+        setVal('formDeathDate', member.death_date || '');
+        setVal('formEducation', member.education || '');
+        setVal('formCareer', member.career || '');
+        setVal('formPhone', member.phone || '');
+        setVal('formAddress', member.address || '');
+        setVal('formBio', member.bio || '');
+        setVal('formCourtesyName', member.courtesy_name || '');
+        setVal('formArtName', member.art_name || '');
+        setVal('formAncestralHome', member.ancestral_home || '');
+        setVal('formGenerationPoem', member.generation_poem || '');
+        setVal('formBurialSite', member.burial_site || '');
+
         this.selectedFatherId = member.father_id || null;
         this.selectedMotherId = member.mother_id || null;
-        this.selectedSpouseId = member.spouse_id || null;
-       const gender = (member.gender === 'female') ? 'female' : 'male';
-       document.getElementById('avatarPreview').className = 'member-avatar ' + gender;
-       document.getElementById('avatarPreview').textContent = this.getAvatar(member.name);
-        // Restore avatar image
-        if (member.avatar) {
-          document.getElementById('avatarPreview').style.backgroundImage = 'url(' + member.avatar + ')';
-          document.getElementById('avatarPreview').style.backgroundSize = 'cover';
-          document.getElementById('avatarPreview').style.backgroundPosition = 'center';
-          document.getElementById('avatarPreview').textContent = '';
-          this._avatarData = member.avatar;
-        } else {
-          this._avatarData = null;
+        const spouses = [];
+        if (Array.isArray(member.spouse_ids)) spouses.push(...member.spouse_ids);
+        if (member.spouse_id && !spouses.some(s => DB.sameId(s, member.spouse_id))) spouses.push(member.spouse_id);
+        this.selectedSpouseIds = spouses;
+
+        const gender = member.gender === 'female' ? 'female' : 'male';
+        const av = document.getElementById('avatarPreview');
+        if (av) {
+          av.className = 'member-avatar ' + gender;
+          av.textContent = this.getAvatar(member.name);
+          if (member.avatar) {
+            av.style.backgroundImage = 'url(' + member.avatar + ')';
+            av.style.backgroundSize = 'cover';
+            av.style.backgroundPosition = 'center';
+            av.textContent = '';
+          } else {
+            av.style.backgroundImage = '';
+          }
         }
+        this._avatarData = member.avatar || null;
+
         this.updateRelationLabel('father');
         this.updateRelationLabel('mother');
         this.updateRelationLabel('spouse');
-      } catch(e) { this.showToast('\u52a0\u8f7d\u6210\u5458\u5931\u8d25', 'error'); return; }
+      } catch (e) {
+        this.showToast('加载成员失败', 'error');
+        return;
+      }
     } else {
-      title.textContent = '\u6dfb\u52a0\u6210\u5458';
+      title.textContent = '添加成员';
       this.currentMember = null;
       resetForm();
       this.updateRelationLabel('father');
@@ -319,213 +437,228 @@ const App = {
 
   async saveMember(e) {
     e.preventDefault();
-    const name = document.getElementById('formName').value.trim();
-    if (!name) { this.showToast('\u59d3\u540d\u4e0d\u80fd\u4e3a\u7a7a', 'error'); return; }
-    const id = document.getElementById('formId').value;
+    const name = (document.getElementById('formName')?.value || '').trim();
+    if (!name) { this.showToast('姓名不能为空', 'error'); return; }
+
+    const idRaw = document.getElementById('formId')?.value || '';
     const data = {
-      name: name,
-      gender: document.getElementById('formGender').value,
-      generation: parseInt(document.getElementById('formGeneration').value) || 1,
-      birth_order: document.getElementById('formBirthOrder').value,
-      ethnicity: document.getElementById('formEthnicity').value,
-      birth_date: document.getElementById('formBirthDate').value || null,
-      death_date: document.getElementById('formDeathDate').value || null,
-      education: document.getElementById('formEducation').value,
-      career: document.getElementById('formCareer').value,
-      phone: document.getElementById('formPhone').value,
-      address: document.getElementById('formAddress').value,
-      bio: document.getElementById('formBio').value,
-      // 传统文化字段
-      courtesy_name: document.getElementById('formCourtesyName').value,
-      art_name: document.getElementById('formArtName').value,
-      ancestral_home: document.getElementById('formAncestralHome').value,
-      generation_poem: document.getElementById('formGenerationPoem').value,
-      burial_site: document.getElementById('formBurialSite').value,
+      name,
+      gender: document.getElementById('formGender')?.value || 'male',
+      generation: DB.idNum(document.getElementById('formGeneration')?.value) || 1,
+      birth_order: document.getElementById('formBirthOrder')?.value || '',
+      ethnicity: document.getElementById('formEthnicity')?.value || '',
+      birth_date: document.getElementById('formBirthDate')?.value || null,
+      death_date: document.getElementById('formDeathDate')?.value || null,
+      education: document.getElementById('formEducation')?.value || '',
+      career: document.getElementById('formCareer')?.value || '',
+      phone: document.getElementById('formPhone')?.value || '',
+      address: document.getElementById('formAddress')?.value || '',
+      bio: document.getElementById('formBio')?.value || '',
+      courtesy_name: document.getElementById('formCourtesyName')?.value || '',
+      art_name: document.getElementById('formArtName')?.value || '',
+      ancestral_home: document.getElementById('formAncestralHome')?.value || '',
+      generation_poem: document.getElementById('formGenerationPoem')?.value || '',
+      burial_site: document.getElementById('formBurialSite')?.value || '',
       father_id: this.selectedFatherId || null,
       mother_id: this.selectedMotherId || null,
-      spouse_id: this.selectedSpouseId || null,
-      avatar: this._avatarData || null
+      spouse_id: this.selectedSpouseIds[0] || null,
+      spouse_ids: this.selectedSpouseIds.length ? this.selectedSpouseIds.slice() : null,
+      avatar: this._avatarData || null,
     };
 
-    // 将空字符串转换为 null
-    data.father_id = data.father_id || null;
-    data.mother_id = data.mother_id || null;
-    data.spouse_id = data.spouse_id || null;
-    data.birth_date = data.birth_date || null;
-    data.death_date = data.death_date || null;
-
-    // ========== 数据验证 ==========
-    // 1. 出生日期不能晚于逝世日期
-    if (data.birth_date && data.death_date) {
-      if (data.birth_date > data.death_date) {
-        this.showToast('出生日期不能晚于逝世日期', 'error');
-        return;
-      }
+    /* ========== 数据校验 ========== */
+    if (data.birth_date && data.death_date && data.birth_date > data.death_date) {
+      this.showToast('出生日期不能晚于逝世日期', 'error');
+      return;
     }
-    // 2. 防止循环亲属关系（不能选择自己的后代作为父母/配偶）
-    if (id) {
-      const cyclicCheck = await this._checkCircularRelation(parseInt(id), data.father_id, data.mother_id, data.spouse_id);
-      if (cyclicCheck) {
-        this.showToast(cyclicCheck, 'error');
-        return;
-      }
+    if (idRaw) {
+      const msg = await this._checkCircularRelation(idRaw, data.father_id, data.mother_id, this.selectedSpouseIds);
+      if (msg) { this.showToast(msg, 'error'); return; }
     }
-    // ========== 验证结束 ==========
+    // 配偶不能是父母
+    for (const sid of this.selectedSpouseIds) {
+      if (data.father_id && DB.sameId(sid, data.father_id)) { this.showToast('配偶不能同时是父亲', 'error'); return; }
+      if (data.mother_id && DB.sameId(sid, data.mother_id)) { this.showToast('配偶不能同时是母亲', 'error'); return; }
+    }
+    /* ========== 验证结束 ========== */
 
-    if (id) data.id = parseInt(id);
     try {
-      await DB.put('members', data);
-      this.closeModal();
-      this.showToast(id ? '\u6210\u5458\u5df2\u66f4\u65b0' : '\u6210\u5458\u5df2\u6dfb\u52a0', 'success');
-      await DB.log(id ? '\u66f4\u65b0\u6210\u5458' : '\u6dfb\u52a0\u6210\u5458', name);
-      this.loadDashboard();
-      this.loadMembers();
-      // 编辑保存后，刷新详情弹窗显示最新数据
-      if (id) {
-        try { await this.showMemberDetail(parseInt(id)); } catch(e) {}
+      if (idRaw) {
+        await DB.update('members', idRaw, data);
+      } else {
+        await DB.add('members', data);
       }
-      } catch(e) {
-      this.showToast('\u4fdd\u5b58\u5931\u8d25\uff1a' + (e.message || e), 'error');
+      // 配偶关系回写对方（保持双向一致）
+      for (const sid of this.selectedSpouseIds) {
+        const sp = await DB.get('members', sid);
+        if (!sp) continue;
+        const ids = Array.isArray(sp.spouse_ids) ? sp.spouse_ids.slice() : [];
+        const targetId = idRaw || (await DB.get('members', name))?.id;
+        if (targetId && !ids.some(x => DB.sameId(x, targetId))) ids.push(targetId);
+        await DB.update('members', sid, {
+          spouse_id: sp.spouse_id || (targetId ?? null),
+          spouse_ids: ids.length ? ids : null,
+        });
+      }
+
+      this.closeModal();
+      this.showToast(idRaw ? '成员已更新' : '成员已添加', 'success');
+      await DB.log(idRaw ? '更新成员' : '添加成员', name);
+      await this.loadDashboard();
+      await this.loadMembers();
+      if (typeof FamilyTree !== 'undefined') FamilyTree.refresh();
+      if (idRaw) { try { await this.showMemberDetail(idRaw); } catch (e) { } }
+    } catch (e) {
+      this.showToast('保存失败：' + (e.message || e), 'error');
       console.error('saveMember error:', e);
     }
   },
 
+  /* 循环关系检查 */
+  async _checkCircularRelation(memberId, fatherId, motherId, spouseIdList) {
+    const spouseIds = spouseIdList || [];
+    if (fatherId && DB.sameId(fatherId, memberId)) return '不能选择自己作为父亲';
+    if (motherId && DB.sameId(motherId, memberId)) return '不能选择自己作为母亲';
+    if (spouseIds.some(sid => DB.sameId(sid, memberId))) return '不能选择自己作为配偶';
 
-  // 检查循环亲属关系（防止设置自己的后代为父母）
-  async _checkCircularRelation(memberId, fatherId, motherId, spouseId) {
-    if (fatherId && fatherId === memberId) return '不能选择自己作为父亲';
-    if (motherId && motherId === memberId) return '不能选择自己作为母亲';
-    if (spouseId && spouseId === memberId) return '不能选择自己作为配偶';
-    if (fatherId) {
-      const isDescendant = await this._isDescendant(memberId, fatherId);
-      if (isDescendant) return '不能选择自己的后代作为父亲';
-    }
-    if (motherId) {
-      const isDescendant = await this._isDescendant(memberId, motherId);
-      if (isDescendant) return '不能选择自己的后代作为母亲';
-    }
+    if (fatherId && await this._isDescendant(memberId, fatherId)) return '不能选择自己的后代作为父亲';
+    if (motherId && await this._isDescendant(memberId, motherId)) return '不能选择自己的后代作为母亲';
     return null;
   },
 
-  // 检查 targetId 是否是 memberId 的后代（防止选后代做父母）
-  // 例：memberId=当前成员，targetId=选中的父亲
-  //     如果父亲是_memberId_ 的后代（即晚辈），则返回 true（非法）
+  /* targetId 是否是 memberId 的后代 */
   async _isDescendant(memberId, targetId) {
     const allMembers = await DB.getAll('members');
-
     const visited = new Set();
-    const queue = [memberId];  // 从自己开始，向下遍历所有后代
+    const queue = [memberId];
     while (queue.length > 0) {
       const currentId = queue.shift();
-      if (currentId === targetId) return true;  // targetId 是后代 → 非法
-      if (visited.has(currentId)) continue;
-      visited.add(currentId);
-      // 找 currentId 的所有子女
-      const children = allMembers.filter(m => m.father_id === currentId || m.mother_id === currentId);
-      for (const child of children) queue.push(child.id);
+      if (DB.sameId(currentId, targetId)) return true;
+      if (visited.has(String(currentId))) continue;
+      visited.add(String(currentId));
+      const children = allMembers.filter(m => DB.sameId(m.father_id, currentId) || DB.sameId(m.mother_id, currentId));
+      children.forEach(c => queue.push(c.id));
     }
-    return false;  // targetId 不是后代 → 合法
+    return false;
   },
 
   closeModal() {
     const overlay = document.getElementById('modalOverlay');
     if (overlay) overlay.style.display = 'none';
     this.currentMember = null;
-    // 注意：不清除 _deleteId，因为它属于详情弹窗，可能在编辑保存后仍需用于删除操作
   },
 
-  // ================ Member detail ================
+  /* ========== 成员详情 ========== */
 
   async showMemberDetail(id) {
-    window.currentDetailId = id; // 存储当前查看的成员 ID
-  
+    window.currentDetailId = id;
     try {
       const member = await DB.get('members', id);
-      if (!member) { this.showToast('\u6210\u5458\u4e0d\u5b58\u5728', 'error'); return; }
+      if (!member) { this.showToast('成员不存在', 'error'); return; }
       this.currentMember = member;
-      this._deleteId = id;
+      this._deleteId = member.id;
+
       const overlay = document.getElementById('detailModalOverlay');
       if (!overlay) return;
       overlay.style.display = 'flex';
-      const gender = (member.gender === 'female') ? 'female' : 'male';
-     document.getElementById('detailAvatar').className = 'detail-avatar ' + gender;
-     document.getElementById('detailAvatar').textContent = this.getAvatar(member.name);
-      if (member.avatar) {
-        document.getElementById('detailAvatar').style.backgroundImage = 'url(' + member.avatar + ')';
-        document.getElementById('detailAvatar').style.backgroundSize = 'cover';
-        document.getElementById('detailAvatar').style.backgroundPosition = 'center';
-        document.getElementById('detailAvatar').textContent = '';
-      } else {
-        document.getElementById('detailAvatar').style.backgroundImage = '';
+
+      const gender = member.gender === 'female' ? 'female' : 'male';
+      const av = document.getElementById('detailAvatar');
+      if (av) {
+        av.className = 'detail-avatar ' + gender;
+        av.textContent = this.getAvatar(member.name);
+        if (member.avatar) {
+          av.style.backgroundImage = 'url(' + member.avatar + ')';
+          av.style.backgroundSize = 'cover';
+          av.style.backgroundPosition = 'center';
+          av.textContent = '';
+        } else {
+          av.style.backgroundImage = '';
+        }
       }
-      document.getElementById('detailName').textContent = member.name || '\u2014';
-      document.getElementById('detailGenderTag').textContent = this.genderLabel(member.gender);
-      document.getElementById('detailGenderTag').className = 'tag ' + (gender==='male'?'tag-male':'tag-female');
-      document.getElementById('detailGenerationTag').textContent = (member.generation || '?') + '\u4ee3';
+
+      const setTxt = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (el) el.textContent = (val === null || val === undefined || val === '') ? '—' : val;
+      };
+
+      setTxt('detailName', member.name);
+      const gTag = document.getElementById('detailGenderTag');
+      if (gTag) {
+        gTag.textContent = this.genderLabel(member.gender);
+        gTag.className = 'tag ' + (gender === 'male' ? 'tag-male' : 'tag-female');
+      }
+      setTxt('detailGenerationTag', (member.generation || '?') + '代');
       const age = this.calcAge(member.birth_date, member.death_date);
-      document.getElementById('detailAgeTag').textContent = age !== '?' ? age + '\u5c81' : '?\u5c81';
-      document.getElementById('detailBirthDate').textContent = member.birth_date || '\u2014';
-      document.getElementById('detailDeathDate').textContent = member.death_date || '\u2014';
-      document.getElementById('detailBirthOrder').textContent = member.birth_order || '\u2014';
-      document.getElementById('detailEthnicity').textContent = member.ethnicity || '\u2014';
-      document.getElementById('detailEducation').textContent = member.education || '\u2014';
-      document.getElementById('detailCareer').textContent = member.career || '\u2014';
-      document.getElementById('detailPhone').textContent = member.phone || '\u2014';
-      document.getElementById('detailAddress').textContent = member.address || '\u2014';
-      document.getElementById('detailBio').textContent = member.bio || '\u2014';
+      setTxt('detailAgeTag', age !== '?' ? age + '岁' : '?岁');
+      setTxt('detailBirthDate', member.birth_date);
+      setTxt('detailDeathDate', member.death_date);
+      setTxt('detailBirthOrder', member.birth_order);
+      setTxt('detailEthnicity', member.ethnicity);
+      setTxt('detailEducation', member.education);
+      setTxt('detailCareer', member.career);
+      setTxt('detailPhone', member.phone);
+      setTxt('detailAddress', member.address);
+      setTxt('detailCourtesyName', member.courtesy_name);
+      setTxt('detailArtName', member.art_name);
+      setTxt('detailAncestralHome', member.ancestral_home);
+      setTxt('detailGenerationPoem', member.generation_poem);
+      setTxt('detailBurialSite', member.burial_site);
+      const bio = document.getElementById('detailBio');
+      if (bio) bio.textContent = member.bio || '—';
 
-      // 传统文化字段
-      document.getElementById('detailCourtesyName').textContent = member.courtesy_name || '\u2014';
-      document.getElementById('detailArtName').textContent = member.art_name || '\u2014';
-      document.getElementById('detailAncestralHome').textContent = member.ancestral_home || '\u2014';
-      document.getElementById('detailGenerationPoem').textContent = member.generation_poem || '\u2014';
-      document.getElementById('detailBurialSite').textContent = member.burial_site || '\u2014';
-
+      /* 家族关系 */
       const relContainer = document.getElementById('detailRelations');
       let relHtml = '';
+      const all = await DB.getAll('members');
+      const nameOf = mid => {
+        const m = all.find(x => DB.sameId(x.id, mid));
+        return m ? m.name : null;
+      };
+
       if (member.father_id) {
-        try {
-          const f = await DB.get('members', member.father_id);
-          if (f) relHtml += '<div class="relation-item"><span style="color:var(--male);font-weight:600;">\u7236</span> ' + this.esc(f.name) + '</div>';
-        } catch(e) {}
+        const f = nameOf(member.father_id);
+        if (f) relHtml += '<div class="relation-item"><span class="rel-label rel-male">父</span> ' + this.esc(f) + '</div>';
       }
       if (member.mother_id) {
-        try {
-          const m = await DB.get('members', member.mother_id);
-          if (m) relHtml += '<div class="relation-item"><span style="color:var(--female);font-weight:600;">\u6bcd</span> ' + this.esc(m.name) + '</div>';
-        } catch(e) {}
+        const m = nameOf(member.mother_id);
+        if (m) relHtml += '<div class="relation-item"><span class="rel-label rel-female">母</span> ' + this.esc(m) + '</div>';
       }
-      if (member.spouse_id) {
-        try {
-          const s = await DB.get('members', member.spouse_id);
-          if (s) {
-            const label = member.gender === 'male' ? '\u59bb' : '\u592b';
-            relHtml += '<div class="relation-item"><span style="color:var(--gold-dark);font-weight:600;">' + label + '</span> ' + this.esc(s.name) + '</div>';
-          }
-        } catch(e) {}
-      }
-      try {
-        const all = await DB.getAll('members');
-        const children = all.filter(m => m.father_id === id || m.mother_id === id);
-        children.forEach(c => {
-          relHtml += '<div class="relation-item"><span style="color:var(--cinnabar);font-weight:600;">\u5b50\u5973</span> ' + this.esc(c.name) + '</div>';
-        });
-      } catch(e) {}
-      relContainer.innerHTML = relHtml || '<div style="font-size:0.85rem;color:var(--text-muted);">\u6682\u65e0\u8bb0\u5f55</div>';
+      const spouseList = [];
+      if (Array.isArray(member.spouse_ids)) spouseList.push(...member.spouse_ids);
+      if (member.spouse_id) spouseList.push(member.spouse_id);
+      const uniqSpouses = [];
+      spouseList.forEach(sid => { if (!uniqSpouses.some(x => DB.sameId(x, sid))) uniqSpouses.push(sid); });
+      uniqSpouses.forEach((sid, idx) => {
+        const s = nameOf(sid);
+        if (!s) return;
+        const label = member.gender === 'male' ? '妻' : '夫';
+        const suffix = idx > 0 ? '（继配）' : '';
+        relHtml += '<div class="relation-item"><span class="rel-label rel-gold">' + label + '</span> ' + this.esc(s) + suffix + '</div>';
+      });
+      const children = all.filter(m => DB.sameId(m.father_id, member.id) || DB.sameId(m.mother_id, member.id));
+      children.forEach(c => {
+        relHtml += '<div class="relation-item"><span class="rel-label rel-cinnabar">子女</span> ' + this.esc(c.name) + '</div>';
+      });
+      if (relContainer) relContainer.innerHTML = relHtml || '<div style="font-size:0.85rem;color:var(--text-muted);">暂无记录</div>';
 
-      try {
-        const events = await DB.getLifeEvents(id);
-        const evtContainer = document.getElementById('detailLifeEvents');
-        if (events.length === 0) {
-          evtContainer.innerHTML = '<div style="font-size:0.85rem;color:var(--text-muted);">\u6682\u65e0\u8bb0\u5f55</div>';
-        } else {
-          evtContainer.innerHTML = events.sort((a,b) => (a.event_date||'').localeCompare(b.event_date||''))
-            .map(e => '<div style="padding:4px 0;border-bottom:1px solid var(--border-light);">' +
-              '<span style="color:var(--text-muted);font-size:0.75rem;">' + (e.event_date||'') + '</span> ' +
-              '<span style="color:var(--text-primary);font-weight:500;">' + this.esc(e.title) + '</span></div>').join('');
-        }
-      } catch(e) { console.error(e); }
-    } catch(e) { this.showToast('\u52a0\u8f7d\u5931\u8d25', 'error'); }
+      /* 生平大事 */
+      const evtContainer = document.getElementById('detailLifeEvents');
+      if (evtContainer) {
+        const events = await DB.getLifeEvents(member.id);
+        evtContainer.innerHTML = events.length
+          ? events.map(e =>
+            '<div class="life-event-item">' +
+            '<span class="life-event-date">' + this.esc(e.event_date || '') + '</span>' +
+            '<span class="life-event-title">' + this.esc(e.title || '') + '</span>' +
+            (e.description ? '<div class="life-event-desc">' + this.esc(e.description) + '</div>' : '') +
+            '</div>').join('')
+          : '<div style="font-size:0.85rem;color:var(--text-muted);">暂无记录</div>';
+      }
+    } catch (e) {
+      console.error('showMemberDetail error:', e);
+      this.showToast('加载失败', 'error');
+    }
   },
 
   closeDetailModal() {
@@ -538,69 +671,51 @@ const App = {
   async deleteCurrentMember() {
     const id = this._deleteId;
     if (!id) return;
-    if (!confirm('\u786e\u5b9a\u8981\u5220\u9664\u8be5\u6210\u5458\u5417\uff1f\u8be5\u64cd\u4f5c\u4e0d\u53ef\u64a4\u9500\u3002')) return;
+    if (!confirm('确定要删除该成员吗？该操作不可撤销。')) return;
     try {
       const member = this.currentMember;
 
-      // \u7ea7\u8054\uff1a\u5220\u9664\u5173\u8054\u7684\u751f\u547d\u4e8b\u4ef6
-      const events = await DB.getLifeEvents(id);
-      for (const evt of events) await DB.delete('lifeEvents', evt.id);
+      // 级联删除关联数据
+      for (const evt of await DB.getLifeEvents(id)) await DB.delete('lifeEvents', evt.id);
+      for (const ph of await DB.getPhotos(id)) await DB.delete('photos', ph.id);
+      for (const msg of await DB.getMessages(id)) await DB.delete('messages', msg.id);
 
-      // \u7ea7\u8054\uff1a\u5220\u9664\u5173\u8054\u7684\u7167\u7247
-      const photos = await DB.getPhotos(id);
-      for (const photo of photos) await DB.delete('photos', photo.id);
-
-      // \u7ea7\u8054\uff1a\u5220\u9664\u5173\u8054\u7684\u7559\u8a00
-      const msgs = await DB.getMessages(id);
-      for (const msg of msgs) await DB.delete('messages', msg.id);
-
-      // \u7ea7\u8054\uff1a\u6e05\u9664\u914d\u5076\u7684\u914d\u5076\u5173\u7cfb
-      if (member && member.spouse_id) {
-        const spouse = await DB.get('members', member.spouse_id);
-        if (spouse) {
-          delete spouse.spouse_id;
-          await DB.put('members', spouse);
-        }
-      }
-
-      // \u7ea7\u8054\uff1a\u6e05\u9664\u5176\u4ed6\u6210\u5458\u4e2d\u5bf9\u6b64\u4eba\u7684\u5f15\u7528
+      // 清理他人对此人的引用（父母 / 配偶）
       const all = await DB.getAll('members');
       for (const m of all) {
-        if (m.father_id === id || m.mother_id === id || m.spouse_id === id) {
-          if (m.father_id === id) delete m.father_id;
-          if (m.mother_id === id) delete m.mother_id;
-          if (m.spouse_id === id) delete m.spouse_id;
-          await DB.put('members', m);
+        if (DB.sameId(m.id, id)) continue;
+        const patch = {};
+        if (DB.sameId(m.father_id, id)) patch.father_id = null;
+        if (DB.sameId(m.mother_id, id)) patch.mother_id = null;
+        if (DB.sameId(m.spouse_id, id)) patch.spouse_id = null;
+        if (Array.isArray(m.spouse_ids) && m.spouse_ids.some(s => DB.sameId(s, id))) {
+          const rest = m.spouse_ids.filter(s => !DB.sameId(s, id));
+          patch.spouse_ids = rest.length ? rest : null;
+          if (patch.spouse_id && rest.some(s => DB.sameId(s, patch.spouse_id))) patch.spouse_id = rest[0];
         }
+        if (Object.keys(patch).length) await DB.update('members', m.id, patch);
       }
 
       await DB.delete('members', id);
       this.closeDetailModal();
-      this.showToast('\u5df2\u5220\u9664\uff08\u542b\u5173\u8054\u6570\u636e\uff09', 'success');
-      await DB.log('\u5220\u9664\u6210\u5458', member ? member.name : 'id:'+id);
-      this.loadDashboard();
-      this.loadMembers();
-      FamilyTree.refresh();
-    } catch(e) { this.showToast('\u5220\u9664\u5931\u8d25', 'error'); }
+      this.showToast('已删除（含关联数据）', 'success');
+      await DB.log('删除成员', member ? member.name : id);
+      await this.loadDashboard();
+      await this.loadMembers();
+      if (typeof FamilyTree !== 'undefined') FamilyTree.refresh();
+    } catch (e) {
+      this.showToast('删除失败：' + (e.message || e), 'error');
+      console.error('deleteCurrentMember error:', e);
+    }
   },
 
-  // ================ Reset Database ================
-
+  /* ========== 重置数据库 ========== */
   async resetDB() {
     if (!confirm('确定要重置数据库吗？这将清空所有数据，且不可恢复！')) return;
     if (!confirm('再次确认：清空所有族谱数据？')) return;
     try {
       this.showToast('正在重置数据库...', 'info');
-      // 使用 deleteAll 清空所有对象存储
-      const storeNames = ['members', 'messages', 'mottos', 'notices', 'settings', 'life_events', 'photos', 'logs'];
-      for (const storeName of storeNames) {
-        try {
-          await DB.deleteAll(storeName);
-        } catch(e) {
-          // 如果某个store不存在，继续清除其他store
-          console.log('Clear ' + storeName + ' failed:', e);
-        }
-      }
+      await DB.resetAll();
       this.showToast('数据库已重置，页面将刷新...', 'success');
       setTimeout(() => window.location.reload(), 1000);
     } catch (e) {
@@ -608,105 +723,157 @@ const App = {
     }
   },
 
-  // ================ Relation picker ================
+  /* ========== 关系选择器 ========== */
 
   async openRelationPicker(role) {
     const container = document.getElementById('relationPicker_' + role);
     if (!container) return;
-    const isVisible = container.style.display !== 'none';
-    if (isVisible) { container.style.display = 'none'; return; }
+    if (container.style.display !== 'none') { container.style.display = 'none'; return; }
     try {
       const members = await DB.getAll('members');
+      const selfId = this.currentMember ? this.currentMember.id : null;
+
+      const picked = role === 'spouse' ? this.selectedSpouseIds : [];
+      let html = '<div class="relation-picker">';
+
+      if (role === 'spouse') {
+        html += '<div class="relation-picker-toolbar">' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="App.clearRelation(\'spouse\')">清空全部</button>' +
+          '<span class="relation-picker-tip">可多选（支持二婚/继配）</span>' +
+          '</div>';
+      }
+
+      const list = members.filter(m => !selfId || !DB.sameId(m.id, selfId));
+      list.sort((a, b) => (DB.idNum(a.generation) || 999) - (DB.idNum(b.generation) || 999) || DB.idNum(a.id) - DB.idNum(b.id));
+
+      html += list.map(m => {
+        const checked = role === 'spouse' && picked.some(s => DB.sameId(s, m.id)) ? ' checked' : '';
+        return '<div class="relation-picker-item" data-role="' + role + '" data-id="' + this.esc(String(m.id)) + '">' +
+          '<label class="relation-picker-label">' +
+          (role === 'spouse' ? '<input type="checkbox" class="relation-picker-check"' + checked + '> ' : '') +
+          this.esc(m.name) +
+          ' <span class="relation-picker-meta">(' + (m.generation || '?') + '代, ' + this.genderLabel(m.gender) + ')</span>' +
+          '</label></div>';
+      }).join('');
+
+      html += '</div>';
       container.style.display = 'block';
-      container.innerHTML = '<div class="relation-picker">' +
-        members.filter(m => !this.currentMember || m.id !== this.currentMember.id).map(m =>
-          '<div class="relation-picker-item" data-role="' + role + '" data-id="' + m.id + '">' +
-          this.esc(m.name) + ' (' + (m.generation||'?') + '\u4ee3' + ', ' + this.genderLabel(m.gender) + ')</div>'
-        ).join('') + '</div>';
+      container.innerHTML = html;
+
       container.querySelectorAll('.relation-picker-item').forEach(el => {
-        el.addEventListener('click', () => {
-          const rid = parseInt(el.dataset.id);
+        const commit = () => {
+          const rid = el.dataset.id;
           if (role === 'father') this.selectedFatherId = rid;
           else if (role === 'mother') this.selectedMotherId = rid;
-          else if (role === 'spouse') this.selectedSpouseId = rid;
+          else if (role === 'spouse') {
+            const on = el.querySelector('.relation-picker-check')?.checked;
+            if (on) {
+              if (!this.selectedSpouseIds.some(s => DB.sameId(s, rid))) this.selectedSpouseIds.push(rid);
+            } else {
+              this.selectedSpouseIds = this.selectedSpouseIds.filter(s => !DB.sameId(s, rid));
+            }
+          }
           this.updateRelationLabel(role);
-          container.style.display = 'none';
+          if (role !== 'spouse') container.style.display = 'none';
+        };
+        el.addEventListener('click', ev => {
+          if (ev.target.tagName === 'INPUT') { commit(); return; }
+          commit();
         });
       });
-    } catch(e) { console.error(e); }
+    } catch (e) { console.error('openRelationPicker error:', e); }
   },
 
   async updateRelationLabel(role) {
     const label = document.getElementById(role + 'Label');
     if (!label) return;
-    let id = null;
-    if (role === 'father') id = this.selectedFatherId;
-    else if (role === 'mother') id = this.selectedMotherId;
-    else if (role === 'spouse') id = this.selectedSpouseId;
-    if (id) {
+    const none = '<span style="color:var(--text-muted);">未选择</span>';
+
+    if (role === 'spouse') {
+      if (!this.selectedSpouseIds.length) { label.innerHTML = none; return; }
       try {
-        const m = await DB.get('members', id);
-        label.innerHTML = m ? '<span style="color:var(--text-primary);font-weight:500;">' + this.esc(m.name) + '</span>' : '<span style="color:var(--text-muted);">\u672a\u9009\u62e9</span>';
-      } catch(e) { label.innerHTML = '<span style="color:var(--text-muted);">\u672a\u9009\u62e9</span>'; }
-    } else {
-      label.innerHTML = '<span style="color:var(--text-muted);">\u672a\u9009\u62e9</span>';
+        const all = await DB.getAll('members');
+        const names = this.selectedSpouseIds.map(sid => {
+          const m = all.find(x => DB.sameId(x.id, sid));
+          return m ? m.name : null;
+        }).filter(Boolean);
+        label.innerHTML = names.length
+          ? '<span style="color:var(--text-primary);font-weight:500;">' + this.esc(names.join('、')) + '</span>'
+          : none;
+      } catch (e) { label.innerHTML = none; }
+      return;
     }
+
+    const id = role === 'father' ? this.selectedFatherId : this.selectedMotherId;
+    if (!id) { label.innerHTML = none; return; }
+    try {
+      const m = await DB.get('members', id);
+      label.innerHTML = m
+        ? '<span style="color:var(--text-primary);font-weight:500;">' + this.esc(m.name) + '</span>'
+        : none;
+    } catch (e) { label.innerHTML = none; }
   },
 
   clearRelation(role) {
     if (role === 'father') this.selectedFatherId = null;
     else if (role === 'mother') this.selectedMotherId = null;
-    else if (role === 'spouse') this.selectedSpouseId = null;
+    else if (role === 'spouse') this.selectedSpouseIds = [];
     this.updateRelationLabel(role);
   },
 
-  handleAvatar() {
-   const input = document.getElementById('avatarUpload');
-   const preview = document.getElementById('avatarPreview');
-   if (!input || !preview) return;
-   input.addEventListener('change', () => {
-     const file = input.files[0];
-     if (!file) return;
-     const reader = new FileReader();
-     reader.onload = async e => {
-       const compressed = await this.compressImage(e.target.result, 200, 0.8);
-       preview.style.backgroundImage = 'url(' + compressed + ')';
-       preview.style.backgroundSize = 'cover';
-       preview.style.backgroundPosition = 'center';
-       preview.textContent = '';
+  /* 头像上传（只绑定一次，避免重复监听） */
+  bindAvatarUpload() {
+    if (this._avatarBound) return;
+    const input = document.getElementById('avatarUpload');
+    const preview = document.getElementById('avatarPreview');
+    if (!input || !preview) return;
+    this._avatarBound = true;
+    input.addEventListener('change', () => {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async e => {
+        const compressed = await this.compressImage(e.target.result, 200, 0.8);
+        preview.style.backgroundImage = 'url(' + compressed + ')';
+        preview.style.backgroundSize = 'cover';
+        preview.style.backgroundPosition = 'center';
+        preview.textContent = '';
         this._avatarData = compressed;
-     };
-     reader.readAsDataURL(file);
-   });
- },
+      };
+      reader.readAsDataURL(file);
+    });
+  },
 
-  // ================ Memorial Hall ================
+  /* ========== 祭奠堂（通用牌位列表） ========== */
 
   async loadMemorial() {
     const container = document.getElementById('ancestorTablets');
     if (!container) return;
     try {
       const members = await DB.getAll('members');
-      const deceased = members.filter(m => m.death_date).sort((a,b) => (a.generation||1)-(b.generation||1));
+      const deceased = members.filter(m => m.death_date)
+        .sort((a, b) => (DB.idNum(a.generation) || 1) - (DB.idNum(b.generation) || 1));
       if (deceased.length === 0) {
-        container.innerHTML = '<div class="no-ancestors">\u6682\u65e0\u5df2\u6545\u5148\u7956\u8bb0\u5f55\uff0c\u8bf7\u5148\u6dfb\u52a0\u6210\u5458\u4fe1\u606f</div>';
+        container.innerHTML = '<div class="no-ancestors">暂无已故先祖记录，请先添加成员信息</div>';
         return;
       }
-      container.innerHTML = deceased.map(m => {
-        return '<div class="tablet ' + (m.gender==='female'?'tablet-female':'tablet-male') + '" onclick="App.showMemberDetail(' + m.id + ')">' +
-          '<div class="tablet-name">' + this.esc(m.name) + '</div>' +
-          '<div class="tablet-generation">' + (m.generation||'?') + '\u4ee3\u79c4' + '</div>' +
-          '<div class="tablet-dates">' + (m.birth_date||'?') + ' \u2014 ' + (m.death_date||'?') + '</div>' +
-          '<div class="tablet-actions">' +
-          '<button class="tablet-btn" onclick="event.stopPropagation();App.showMemberDetail(' + m.id + ')">\u796d</button>' +
-          '</div></div>';
-      }).join('');
-      Effects.startCandleGlow();
-      Effects.startEmberGlow();
-    } catch(e) { console.error('loadMemorial error:', e); }
+      container.innerHTML = deceased.map(m =>
+        '<div class="tablet ' + (m.gender === 'female' ? 'tablet-female' : 'tablet-male') +
+        '" onclick="App.showMemberDetail(' + JSON.stringify(String(m.id)) + ')">' +
+        '<div class="tablet-name">' + this.esc(m.name) + '</div>' +
+        '<div class="tablet-generation">' + (m.generation || '?') + '代嗣</div>' +
+        '<div class="tablet-dates">' + (m.birth_date || '?') + ' — ' + (m.death_date || '?') + '</div>' +
+        '<div class="tablet-actions">' +
+        '<button class="tablet-btn" onclick="event.stopPropagation();App.showMemberDetail(' + JSON.stringify(String(m.id)) + ')">祭</button>' +
+        '</div></div>').join('');
+      if (typeof Effects !== 'undefined') {
+        Effects.startCandleGlow();
+        Effects.startEmberGlow();
+      }
+    } catch (e) { console.error('loadMemorial error:', e); }
   },
 
-  // ========== 留言 ==========
+  /* ========== 留言 ========== */
 
   loadMessages() {
     const board = document.getElementById('messageBoard');
@@ -716,44 +883,48 @@ const App = {
         board.innerHTML = '<div class="empty-state"><div class="empty-icon">言</div><h4>暂无留言</h4><p>写下对先祖的追思寄语</p></div>';
         return;
       }
-      messages.sort((a,b) => (b.created_at || b.id || 0) - (a.created_at || a.id || 0));
-      board.innerHTML = messages.map(m => `
-        <div class="msg-item" style="padding:16px;border-bottom:1px solid rgba(139,69,19,0.15);margin-bottom:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="color:#8B0000;">${this._esc(m.author || '匿名')}</strong>
-            <small style="color:#999;">${this._fmtDate(m.created_at)}</small>
-          </div>
-          <p style="color:#4a3728;line-height:1.8;">${this._esc(m.content || '')}</p>
-          <button class="btn btn-sm" style="color:#c0392b;padding:4px 8px;font-size:12px;"
-            onclick="App.deleteMsg(${m.id})">删除</button>
-        </div>
-      `).join('');
+      const sorted = messages.slice().sort((a, b) =>
+        String(b.created_at || b.timestamp || '').localeCompare(String(a.created_at || a.timestamp || '')) ||
+        DB.idNum(b.id) - DB.idNum(a.id));
+      board.innerHTML = sorted.map(m =>
+        '<div class="msg-item">' +
+        '<div class="msg-item-head">' +
+        '<strong class="msg-author">' + this.esc(m.author || '匿名') + '</strong>' +
+        '<small class="msg-time">' + this._fmtDate(m.created_at || m.timestamp) + '</small>' +
+        '</div>' +
+        '<p class="msg-content">' + this.esc(m.content || '') + '</p>' +
+        '<button class="btn btn-sm btn-danger msg-delete" onclick="App.deleteMsg(' + JSON.stringify(String(m.id)) + ')">删除</button>' +
+        '</div>').join('');
     }).catch(e => console.error('loadMessages error:', e));
   },
 
   saveMessage(e) {
     e.preventDefault();
-    const author = document.getElementById('msgAuthor')?.value?.trim();
-    const content = document.getElementById('msgContent')?.value?.trim();
+    const author = (document.getElementById('msgAuthor')?.value || '').trim();
+    const content = (document.getElementById('msgContent')?.value || '').trim();
     if (!content) { this.showToast('请输入留言内容', 'warn'); return; }
-    DB.put('messages', { author: author || '匿名', content, created_at: new Date().toISOString() })
-      .then(() => {
-        this.showToast('留言已提交');
-        document.getElementById('messageModalOverlay').style.display = 'none';
-        document.getElementById('formMessage').reset();
+    DB.add('messages', { author: author || '匿名', content, created_at: new Date().toISOString() })
+      .then(async () => {
+        this.showToast('留言已提交', 'success');
+        const overlay = document.getElementById('messageModalOverlay');
+        if (overlay) overlay.style.display = 'none';
+        const form = document.getElementById('formMessage');
+        if (form) form.reset();
+        await DB.log('发布留言', author || '匿名');
         this.loadMessages();
       }).catch(e => this.showToast('提交失败: ' + e.message, 'error'));
   },
 
   deleteMsg(id) {
     if (!confirm('确定删除该留言？')) return;
-    DB.delete('messages', id).then(() => {
-      this.showToast('留言已删除');
+    DB.delete('messages', id).then(async () => {
+      this.showToast('留言已删除', 'success');
+      await DB.log('删除留言', id);
       this.loadMessages();
     }).catch(e => this.showToast('删除失败: ' + e.message, 'error'));
   },
 
-  // ========== 家训 ==========
+  /* ========== 家训 ========== */
 
   loadMottos() {
     const list = document.getElementById('mottoList');
@@ -763,45 +934,44 @@ const App = {
         list.innerHTML = '<div class="empty-state"><div class="empty-icon">训</div><h4>暂无家训</h4><p>添加家族家训，传承优良家风</p></div>';
         return;
       }
-      mottos.sort((a,b) => (a.sort_order || 0) - (b.sort_order || 0));
-      list.innerHTML = mottos.map(m => `
-        <div class="motto-item" style="padding:20px;border-bottom:1px solid rgba(139,69,19,0.15);margin-bottom:12px;background:rgba(139,69,19,0.03);border-radius:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h4 style="color:#8B0000;margin:0;font-size:18px;">${this._esc(m.title || '无标题')}</h4>
-            <div>
-              <button class="btn btn-sm" style="color:#2980b9;padding:4px 8px;font-size:12px;"
-                onclick="App.editMotto(${m.id})">编辑</button>
-              <button class="btn btn-sm" style="color:#c0392b;padding:4px 8px;font-size:12px;"
-                onclick="App.deleteMotto(${m.id})">删除</button>
-            </div>
-          </div>
-          <p style="color:#4a3728;line-height:2;white-space:pre-wrap;">${this._esc(m.content || '')}</p>
-        </div>
-      `).join('');
+      const sorted = mottos.slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || DB.idNum(a.id) - DB.idNum(b.id));
+      list.innerHTML = sorted.map(m =>
+        '<div class="text-list-item motto-item">' +
+        '<div class="text-list-item-head">' +
+        '<h3>' + this.esc(m.title || '无标题') + '</h3>' +
+        '<div class="text-list-item-actions">' +
+        '<button class="btn btn-sm btn-outline" onclick="App.editMotto(' + JSON.stringify(String(m.id)) + ')">编辑</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="App.deleteMotto(' + JSON.stringify(String(m.id)) + ')">删除</button>' +
+        '</div></div>' +
+        (m.author ? '<div class="meta">' + this.esc(m.author) + '</div>' : '') +
+        '<div class="content">' + this.esc(m.content || '') + '</div>' +
+        '</div>').join('');
     }).catch(e => console.error('loadMottos error:', e));
   },
 
   showMottoForm(id) {
     const overlay = document.getElementById('mottoModalOverlay');
+    if (!overlay) return;
     const titleEl = document.getElementById('mottoModalTitle');
     const editId = document.getElementById('mottoEditId');
-    const titleInput = document.getElementById('mottoTitle');
-    const contentInput = document.getElementById('mottoContent');
     const deleteBtn = document.getElementById('btnDeleteMotto');
-    if (!overlay) return;
-    document.getElementById('formMotto').reset();
+    const form = document.getElementById('formMotto');
+    if (form) form.reset();
 
     if (id) {
       titleEl.textContent = '编辑家训';
-      deleteBtn.style.display = 'inline-block';
+      if (deleteBtn) deleteBtn.style.display = 'inline-block';
       DB.get('mottos', id).then(m => {
-        editId.value = id;
-        titleInput.value = m.title || '';
-        contentInput.value = m.content || '';
+        if (!m) return;
+        editId.value = m.id;
+        document.getElementById('mottoTitle').value = m.title || '';
+        document.getElementById('mottoContent').value = m.content || '';
+        const author = document.getElementById('mottoAuthor');
+        if (author) author.value = m.author || '';
       });
     } else {
       titleEl.textContent = '添加家训';
-      deleteBtn.style.display = 'none';
+      if (deleteBtn) deleteBtn.style.display = 'none';
       editId.value = '';
     }
     overlay.style.display = 'flex';
@@ -809,15 +979,20 @@ const App = {
 
   saveMotto(e) {
     e.preventDefault();
-    const id = document.getElementById('mottoEditId')?.value;
-    const title = document.getElementById('mottoTitle')?.value?.trim();
-    const content = document.getElementById('mottoContent')?.value?.trim();
+    const id = document.getElementById('mottoEditId')?.value || '';
+    const title = (document.getElementById('mottoTitle')?.value || '').trim();
+    const content = (document.getElementById('mottoContent')?.value || '').trim();
+    const author = (document.getElementById('mottoAuthor')?.value || '').trim();
     if (!title && !content) { this.showToast('请输入内容', 'warn'); return; }
-    const data = { title, content, updated_at: new Date().toISOString() };
-    const promise = id ? DB.put('mottos', { ...data, id: id }) : DB.put('mottos', { ...data, sort_order: Date.now() });
-    promise.then(() => {
-      this.showToast(id ? '家训已更新' : '家训已添加');
-      document.getElementById('mottoModalOverlay').style.display = 'none';
+    const data = { title, content, author, updated_at: new Date().toISOString() };
+    const p = id
+      ? DB.update('mottos', id, data)
+      : DB.add('mottos', { ...data, sort_order: Date.now(), created_at: new Date().toISOString() });
+    p.then(async () => {
+      this.showToast(id ? '家训已更新' : '家训已添加', 'success');
+      const overlay = document.getElementById('mottoModalOverlay');
+      if (overlay) overlay.style.display = 'none';
+      await DB.log(id ? '更新家训' : '添加家训', title);
       this.loadMottos();
     }).catch(e => this.showToast('保存失败: ' + e.message, 'error'));
   },
@@ -826,14 +1001,16 @@ const App = {
 
   deleteMotto(id) {
     if (!confirm('确定删除该家训？')) return;
-    DB.delete('mottos', id).then(() => {
-      this.showToast('家训已删除');
-      document.getElementById('mottoModalOverlay').style.display = 'none';
+    DB.delete('mottos', id).then(async () => {
+      this.showToast('家训已删除', 'success');
+      const overlay = document.getElementById('mottoModalOverlay');
+      if (overlay) overlay.style.display = 'none';
+      await DB.log('删除家训', id);
       this.loadMottos();
     }).catch(e => this.showToast('删除失败: ' + e.message, 'error'));
   },
 
-  // ========== 公告 ==========
+  /* ========== 公告 ========== */
 
   loadNotices() {
     const list = document.getElementById('noticeList');
@@ -843,46 +1020,47 @@ const App = {
         list.innerHTML = '<div class="empty-state"><div class="empty-icon">告</div><h4>暂无公告</h4><p>发布家族公告，通知家族成员</p></div>';
         return;
       }
-      notices.sort((a,b) => (b.created_at || b.id || 0) - (a.created_at || a.id || 0));
-      list.innerHTML = notices.map(n => `
-        <div class="notice-item" style="padding:20px;border-bottom:1px solid rgba(139,69,19,0.15);margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-            <h4 style="color:#8B0000;margin:0;font-size:18px;">${this._esc(n.title || '无标题')}</h4>
-            <small style="color:#999;">${this._fmtDate(n.created_at)}</small>
-          </div>
-          <p style="color:#4a3728;line-height:2;white-space:pre-wrap;">${this._esc(n.content || '')}</p>
-          <div style="text-align:right;margin-top:8px;">
-            <button class="btn btn-sm" style="color:#2980b9;padding:4px 8px;font-size:12px;"
-              onclick="App.editNotice(${n.id})">编辑</button>
-            <button class="btn btn-sm" style="color:#c0392b;padding:4px 8px;font-size:12px;"
-              onclick="App.deleteNotice(${n.id})">删除</button>
-          </div>
-        </div>
-      `).join('');
+      const sorted = notices.slice().sort((a, b) =>
+        (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
+        String(b.created_at || b.timestamp || '').localeCompare(String(a.created_at || a.timestamp || '')) ||
+        DB.idNum(b.id) - DB.idNum(a.id));
+      list.innerHTML = sorted.map(n =>
+        '<div class="text-list-item notice-item">' +
+        '<div class="text-list-item-head">' +
+        '<h3>' + (n.pinned ? '<span class="notice-pin">📌</span> ' : '') + this.esc(n.title || '无标题') + '</h3>' +
+        '<small class="meta">' + this._fmtDate(n.created_at || n.timestamp) + '</small>' +
+        '</div>' +
+        '<div class="content">' + this.esc(n.content || '') + '</div>' +
+        '<div class="text-list-item-actions">' +
+        '<button class="btn btn-sm btn-outline" onclick="App.editNotice(' + JSON.stringify(String(n.id)) + ')">编辑</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="App.deleteNotice(' + JSON.stringify(String(n.id)) + ')">删除</button>' +
+        '</div></div>').join('');
     }).catch(e => console.error('loadNotices error:', e));
   },
 
   showNoticeForm(id) {
     const overlay = document.getElementById('noticeModalOverlay');
+    if (!overlay) return;
     const titleEl = document.getElementById('noticeModalTitle');
     const editId = document.getElementById('noticeEditId');
-    const titleInput = document.getElementById('noticeTitle');
-    const contentInput = document.getElementById('noticeContent');
     const deleteBtn = document.getElementById('btnDeleteNotice');
-    if (!overlay) return;
-    document.getElementById('formNotice').reset();
+    const form = document.getElementById('formNotice');
+    if (form) form.reset();
 
     if (id) {
       titleEl.textContent = '编辑公告';
-      deleteBtn.style.display = 'inline-block';
+      if (deleteBtn) deleteBtn.style.display = 'inline-block';
       DB.get('notices', id).then(n => {
-        editId.value = id;
-        titleInput.value = n.title || '';
-        contentInput.value = n.content || '';
+        if (!n) return;
+        editId.value = n.id;
+        document.getElementById('noticeTitle').value = n.title || '';
+        document.getElementById('noticeContent').value = n.content || '';
+        const pin = document.getElementById('noticePinned');
+        if (pin) pin.checked = !!n.pinned;
       });
     } else {
       titleEl.textContent = '发布公告';
-      deleteBtn.style.display = 'none';
+      if (deleteBtn) deleteBtn.style.display = 'none';
       editId.value = '';
     }
     overlay.style.display = 'flex';
@@ -890,15 +1068,20 @@ const App = {
 
   saveNotice(e) {
     e.preventDefault();
-    const id = document.getElementById('noticeEditId')?.value;
-    const title = document.getElementById('noticeTitle')?.value?.trim();
-    const content = document.getElementById('noticeContent')?.value?.trim();
+    const id = document.getElementById('noticeEditId')?.value || '';
+    const title = (document.getElementById('noticeTitle')?.value || '').trim();
+    const content = (document.getElementById('noticeContent')?.value || '').trim();
+    const pinned = document.getElementById('noticePinned')?.checked || false;
     if (!title && !content) { this.showToast('请输入内容', 'warn'); return; }
-    const data = { title, content, updated_at: new Date().toISOString() };
-    const promise = id ? DB.put('notices', { ...data, id: id }) : DB.put('notices', { ...data, created_at: new Date().toISOString() });
-    promise.then(() => {
-      this.showToast(id ? '公告已更新' : '公告已发布');
-      document.getElementById('noticeModalOverlay').style.display = 'none';
+    const data = { title, content, pinned, updated_at: new Date().toISOString() };
+    const p = id
+      ? DB.update('notices', id, data)
+      : DB.add('notices', { ...data, created_at: new Date().toISOString() });
+    p.then(async () => {
+      this.showToast(id ? '公告已更新' : '公告已发布', 'success');
+      const overlay = document.getElementById('noticeModalOverlay');
+      if (overlay) overlay.style.display = 'none';
+      await DB.log(id ? '更新公告' : '发布公告', title);
       this.loadNotices();
     }).catch(e => this.showToast('发布失败: ' + e.message, 'error'));
   },
@@ -907,182 +1090,269 @@ const App = {
 
   deleteNotice(id) {
     if (!confirm('确定删除该公告？')) return;
-    DB.delete('notices', id).then(() => {
-      this.showToast('公告已删除');
-      document.getElementById('noticeModalOverlay').style.display = 'none';
+    DB.delete('notices', id).then(async () => {
+      this.showToast('公告已删除', 'success');
+      const overlay = document.getElementById('noticeModalOverlay');
+      if (overlay) overlay.style.display = 'none';
+      await DB.log('删除公告', id);
       this.loadNotices();
     }).catch(e => this.showToast('删除失败: ' + e.message, 'error'));
   },
 
-  // ========== 辅助方法 ==========
-  _esc(s) {
-    const d = document.createElement('div');
-    d.textContent = s || '';
-    return d.innerHTML;
+  /* ========== 字辈诗编辑 ========== */
+
+  async editGenerationPoem() {
+    try {
+      const poem = await DB.getSetting('generation_poem');
+      const home = await DB.getSetting('ancestral_home');
+      const poemInput = document.getElementById('generationPoemInput');
+      const homeInput = document.getElementById('ancestralHomeInput');
+      if (poemInput) poemInput.value = poem || '';
+      if (homeInput) homeInput.value = home || '';
+      const modal = document.getElementById('generationPoemModal');
+      if (modal) modal.style.display = 'flex';
+    } catch (e) { console.error('加载字辈诗失败', e); }
   },
 
-  _fmtDate(iso) {
-    if (!iso) return '';
-    const d = new Date(iso);
-    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  closeGenerationPoemModal() {
+    const modal = document.getElementById('generationPoemModal');
+    if (modal) modal.style.display = 'none';
   },
 
-  // ========== DOMContentLoaded 页面初始化 ==========
+  async saveGenerationPoem() {
+    const poem = (document.getElementById('generationPoemInput')?.value || '').trim();
+    const home = (document.getElementById('ancestralHomeInput')?.value || '').trim();
+    try {
+      await DB.setSetting('generation_poem', poem);
+      await DB.setSetting('ancestral_home', home);
+      await DB.flush();
+      this.closeGenerationPoemModal();
+      this.showToast('字辈诗已保存', 'success');
+      await DB.log('更新字辈诗', poem);
+      await this.loadGenerationPoem();
+    } catch (e) {
+      this.showToast('保存失败: ' + e.message, 'error');
+      console.error(e);
+    }
+  },
+
+  /* ========== 数据导入导出 ========== */
+
+  async exportData() {
+    try {
+      const data = await DB.exportAll();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '李氏家谱备份_' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      this.showToast('备份已导出', 'success');
+    } catch (e) {
+      this.showToast('导出失败: ' + e.message, 'error');
+    }
+  },
+
+  async importData(file) {
+    if (!file) return;
+    if (!confirm('导入会覆盖服务器上的全部数据，确认继续？')) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      await DB.importAll(data);
+      this.showToast('导入成功，正在刷新...', 'success');
+      setTimeout(() => window.location.reload(), 800);
+    } catch (e) {
+      this.showToast('导入失败: ' + e.message, 'error');
+    }
+  },
+
+  /* ========== 页面初始化 ========== */
 
   async _initPage() {
     const currentPage = getCurrentPageName();
 
-    // 所有页面通用的初始化
-  try { await Effects.init(); Effects.startScrollUnfold(); } catch(e) {}
-  this._initLocalStats();
+    // 注入共享的成员详情弹窗（各页面统一）
+    try { if (typeof DetailModal !== 'undefined') DetailModal.ensure(); } catch (e) { console.error('DetailModal ensure error:', e); }
 
-  // 绑定通用按钮事件
-  const btnAdd = document.getElementById('btnAddMember');
-  if (btnAdd) btnAdd.addEventListener('click', () => App.showMemberForm());
+    try { if (typeof Effects !== 'undefined') { await Effects.init(); Effects.startScrollUnfold(); } } catch (e) { }
+    this._initLocalStats();
+    this.bindAvatarUpload();
 
-  // 绑定表单提交
-  const formMember = document.getElementById('formMember');
-  if (formMember) formMember.addEventListener('submit', (e) => App.saveMember(e));
+    const btnAdd = document.getElementById('btnAddMember');
+    if (btnAdd) btnAdd.addEventListener('click', () => App.showMemberForm());
 
-  // 绑定弹窗关闭按钮
-  const btnCancel = document.getElementById('btnCancelForm');
-  if (btnCancel) btnCancel.addEventListener('click', () => App.closeModal());
-  const btnClose = document.getElementById('btnCloseModal');
-  if (btnClose) btnClose.addEventListener('click', () => App.closeModal());
-  const btnCloseDetail = document.getElementById('btnCloseDetail');
-  if (btnCloseDetail) btnCloseDetail.addEventListener('click', () => { document.getElementById('detailModalOverlay').style.display = 'none'; });
+    const formMember = document.getElementById('formMember');
+    if (formMember) formMember.addEventListener('submit', (e) => App.saveMember(e));
 
-  // 绑定详情弹窗中的编辑和删除按钮
-  const btnEditDetail = document.getElementById('btnEditDetail');
-  if (btnEditDetail) btnEditDetail.addEventListener('click', () => {
-    if (window.currentDetailId) App.showMemberForm(window.currentDetailId);
-  });
+    const btnCancel = document.getElementById('btnCancelForm');
+    if (btnCancel) btnCancel.addEventListener('click', () => App.closeModal());
+    const btnClose = document.getElementById('btnCloseModal');
+    if (btnClose) btnClose.addEventListener('click', () => App.closeModal());
+    const btnCloseDetail = document.getElementById('btnCloseDetail');
+    if (btnCloseDetail) btnCloseDetail.addEventListener('click', () => { const o = document.getElementById('detailModalOverlay'); if (o) o.style.display = 'none'; });
 
-  const btnDeleteDetail = document.getElementById('btnDeleteDetail');
-  if (btnDeleteDetail) btnDeleteDetail.addEventListener('click', () => App.deleteCurrentMember());
+    const btnEditDetail = document.getElementById('btnEditDetail');
+    if (btnEditDetail) btnEditDetail.addEventListener('click', () => { if (window.currentDetailId) App.showMemberForm(window.currentDetailId); });
+    const btnEditFromDetail = document.getElementById('btnEditFromDetail');
+    if (btnEditFromDetail) btnEditFromDetail.addEventListener('click', () => { if (window.currentDetailId) App.showMemberForm(window.currentDetailId); });
 
-  // 绑定家族关系"选择"/"清除"按钮（6个按钮）
-  const btnSelFather = document.getElementById('btnSelectFather');
-  if (btnSelFather) btnSelFather.addEventListener('click', () => App.openRelationPicker('father'));
-  const btnClrFather = document.getElementById('btnClearFather');
-  if (btnClrFather) btnClrFather.addEventListener('click', () => App.clearRelation('father'));
+    const btnDeleteDetail = document.getElementById('btnDeleteDetail');
+    if (btnDeleteDetail) btnDeleteDetail.addEventListener('click', () => App.deleteCurrentMember());
 
-  const btnSelMother = document.getElementById('btnSelectMother');
-  if (btnSelMother) btnSelMother.addEventListener('click', () => App.openRelationPicker('mother'));
-  const btnClrMother = document.getElementById('btnClearMother');
-  if (btnClrMother) btnClrMother.addEventListener('click', () => App.clearRelation('mother'));
+    const bindRelation = (pickId, clearId, role) => {
+      const p = document.getElementById(pickId);
+      if (p) p.addEventListener('click', () => App.openRelationPicker(role));
+      const c = document.getElementById(clearId);
+      if (c) c.addEventListener('click', () => App.clearRelation(role));
+    };
+    bindRelation('btnSelectFather', 'btnClearFather', 'father');
+    bindRelation('btnSelectMother', 'btnClearMother', 'mother');
+    bindRelation('btnSelectSpouse', 'btnClearSpouse', 'spouse');
 
-  const btnSelSpouse = document.getElementById('btnSelectSpouse');
-  if (btnSelSpouse) btnSelSpouse.addEventListener('click', () => App.openRelationPicker('spouse'));
-  const btnClrSpouse = document.getElementById('btnClearSpouse');
-  if (btnClrSpouse) btnClrSpouse.addEventListener('click', () => App.clearRelation('spouse'));
+    /* 留言 */
+    const btnAddMsg = document.getElementById('btnAddMessage');
+    if (btnAddMsg) btnAddMsg.addEventListener('click', () => { const o = document.getElementById('messageModalOverlay'); if (o) o.style.display = 'flex'; });
+    const formMsg = document.getElementById('formMessage');
+    if (formMsg) formMsg.addEventListener('submit', (e) => App.saveMessage(e));
 
-  // 留言
-  const btnAddMsg = document.getElementById('btnAddMessage');
-  if (btnAddMsg) btnAddMsg.addEventListener('click', () => { document.getElementById('messageModalOverlay').style.display = 'flex'; });
-  const formMsg = document.getElementById('formMessage');
-  if (formMsg) formMsg.addEventListener('submit', (e) => App.saveMessage(e));
+    /* 家训 */
+    const btnAddMotto = document.getElementById('btnAddMotto');
+    if (btnAddMotto) btnAddMotto.addEventListener('click', () => App.showMottoForm());
+    const formMotto = document.getElementById('formMotto');
+    if (formMotto) formMotto.addEventListener('submit', (e) => App.saveMotto(e));
+    const btnDelMotto = document.getElementById('btnDeleteMotto');
+    if (btnDelMotto) btnDelMotto.addEventListener('click', () => { const id = document.getElementById('mottoEditId')?.value; if (id) App.deleteMotto(id); });
 
-  // 家训
-  const btnAddMotto = document.getElementById('btnAddMotto');
-  if (btnAddMotto) btnAddMotto.addEventListener('click', () => App.showMottoForm());
-  const formMotto = document.getElementById('formMotto');
-  if (formMotto) formMotto.addEventListener('submit', (e) => App.saveMotto(e));
-  const btnDelMotto = document.getElementById('btnDeleteMotto');
-  if (btnDelMotto) btnDelMotto.addEventListener('click', () => { const id = document.getElementById('mottoEditId')?.value; if (id) App.deleteMotto(id); });
+    /* 公告 */
+    const btnAddNotice = document.getElementById('btnAddNotice');
+    if (btnAddNotice) btnAddNotice.addEventListener('click', () => App.showNoticeForm());
+    const formNotice = document.getElementById('formNotice');
+    if (formNotice) formNotice.addEventListener('submit', (e) => App.saveNotice(e));
+    const btnDelNotice = document.getElementById('btnDeleteNotice');
+    if (btnDelNotice) btnDelNotice.addEventListener('click', () => { const id = document.getElementById('noticeEditId')?.value; if (id) App.deleteNotice(id); });
 
-  // 公告
-  const btnAddNotice = document.getElementById('btnAddNotice');
-  if (btnAddNotice) btnAddNotice.addEventListener('click', () => App.showNoticeForm());
-  const formNotice = document.getElementById('formNotice');
-  if (formNotice) formNotice.addEventListener('submit', (e) => App.saveNotice(e));
-  const btnDelNotice = document.getElementById('btnDeleteNotice');
-  if (btnDelNotice) btnDelNotice.addEventListener('click', () => { const id = document.getElementById('noticeEditId')?.value; if (id) App.deleteNotice(id); });
+    /* 字辈诗 */
+    const btnEditPoem = document.getElementById('btnEditGenerationPoem');
+    if (btnEditPoem) btnEditPoem.addEventListener('click', () => App.editGenerationPoem());
+    const btnClosePoem = document.getElementById('btnCloseGenerationPoem');
+    if (btnClosePoem) btnClosePoem.addEventListener('click', () => App.closeGenerationPoemModal());
+    const btnSavePoem = document.getElementById('btnSaveGenerationPoem');
+    if (btnSavePoem) btnSavePoem.addEventListener('click', () => App.saveGenerationPoem());
 
-  // 首页
-  if (currentPage === 'dashboard') {
-    App.loadDashboard();
-  }
-
-  // 成员管理
-  if (currentPage === 'members') {
-    // 绑定筛选按钮
-    document.querySelectorAll('#memberFilters .filter-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const group = btn.dataset.group;
-        document.querySelectorAll(`#memberFilters .filter-btn[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        App.loadMembers();
+    /* 首页导入 */
+    const importFile = document.getElementById('importFile');
+    if (importFile) importFile.addEventListener('change', (e) => { App.importData(e.target.files[0]); e.target.value = ''; });
+    /* 成员页 */
+    if (currentPage === 'members') {
+      document.querySelectorAll('#memberFilters .filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const group = btn.dataset.group;
+          document.querySelectorAll('#memberFilters .filter-btn[data-group="' + group + '"]')
+            .forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          App.loadMembers();
+        });
       });
-    });
-
-    // 绑定搜索框
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-      searchInput.addEventListener('input', () => App.loadMembers());
+      const searchInput = document.getElementById('searchInput');
+      if (searchInput) searchInput.addEventListener('input', () => App.loadMembers());
+      await App.buildGenerationFilter();
+      await App.loadMembers();
     }
 
-    App.loadMembers();
-  }
+    if (currentPage === 'dashboard') await App.loadDashboard();
+    if (currentPage === 'messages') App.loadMessages();
+    if (currentPage === 'mottos') App.loadMottos();
+    if (currentPage === 'notices') App.loadNotices();
 
-  // 留言
-  if (currentPage === 'messages') App.loadMessages();
+    /* 统计页 */
+    if (currentPage === 'stats') {
+      const btnReset = document.getElementById('btnResetData');
+      if (btnReset) btnReset.addEventListener('click', () => App.resetDB());
+      const btnExport = document.getElementById('btnExportJSON');
+      if (btnExport) btnExport.addEventListener('click', () => App.exportData());
+      const btnClearLogs = document.getElementById('btnClearLogs');
+      if (btnClearLogs) btnClearLogs.addEventListener('click', async () => {
+        if (!confirm('确定清空操作日志？')) return;
+        await DB.clearLogs();
+        App.loadLogs();
+        App.showToast('日志已清空', 'success');
+      });
+      await App.loadDashboard();
+      await App.loadStatsCharts();
+      await App.loadLogs();
+    }
 
-  // 家训
-  if (currentPage === 'mottos') App.loadMottos();
+    /* 家族树 */
+    if (currentPage === 'tree' && typeof FamilyTree !== 'undefined') {
+      try {
+        FamilyTree.init('treeContainer', (id) => { App.showMemberDetail(id); });
+        FamilyTree.refresh();
+        const bind = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+        bind('treeExpandAll', () => FamilyTree.expandAll());
+        bind('treeCollapseAll', () => FamilyTree.collapseAll());
+        bind('treeZoomIn', () => FamilyTree.zoomIn());
+        bind('treeZoomOut', () => FamilyTree.zoomOut());
+        bind('treeFit', () => FamilyTree.fitToScreen());
+      } catch (e) { console.error('FamilyTree init error:', e); }
+    }
 
-  // 公告
-  if (currentPage === 'notices') App.loadNotices();
+    /* 世系表 */
+    if (currentPage === 'lineage' && typeof Lineage !== 'undefined') {
+      try { await Lineage.init(); } catch (e) { console.error('Lineage init error:', e); }
+    }
 
-  // 统计页面
-  if (currentPage === 'stats') {
-    // 绑定重置数据按钮
-    const btnReset = document.getElementById('btnResetData');
-    if (btnReset) btnReset.addEventListener('click', () => App.resetDB());
-    App.loadDashboard();
-  }
+    /* 祭奠堂 */
+    if (currentPage === 'memorial') {
+      if (typeof Memorial !== 'undefined') {
+        try { await Memorial.init(); } catch (e) { console.error('Memorial init error:', e); }
+      }
+      if (typeof Effects !== 'undefined') {
+        try { Effects.startAll(); } catch (e) { }
+      }
+    }
+  },
 
-  // 家族树
-  if (currentPage === 'tree' && typeof FamilyTree !== 'undefined') {
+  /* ========== 统计图表 ========== */
+  async loadStatsCharts() {
+    if (typeof ChartKit === 'undefined') return;
     try {
-      FamilyTree.init('treeContainer', (id) => { App.showMemberDetail(id); });
-      FamilyTree.refresh();
+      const dist = await DB.getGenerationDistribution();
+      ChartKit.renderGenerationBar(document.getElementById('genBar'), dist);
 
-      // 绑定工具栏按钮事件
-      const btnExpandAll = document.getElementById('treeExpandAll');
-      const btnCollapseAll = document.getElementById('treeCollapseAll');
-      const btnZoomIn = document.getElementById('treeZoomIn');
-      const btnZoomOut = document.getElementById('treeZoomOut');
-      const btnFit = document.getElementById('treeFit');
+      const stats = await DB.getStats();
+      ChartKit.renderGenderDonut(document.getElementById('genderDonut'), stats.male, stats.female);
+      ChartKit.renderAliveBar(document.getElementById('aliveBar'), stats.alive, stats.deceased);
 
-      if (btnExpandAll) btnExpandAll.addEventListener('click', () => FamilyTree.expandAll());
-      if (btnCollapseAll) btnCollapseAll.addEventListener('click', () => FamilyTree.collapseAll());
-      if (btnZoomIn) btnZoomIn.addEventListener('click', () => FamilyTree.zoomIn());
-      if (btnZoomOut) btnZoomOut.addEventListener('click', () => FamilyTree.zoomOut());
-      if (btnFit) btnFit.addEventListener('click', () => FamilyTree.fitToScreen());
-    } catch(e) { console.error('FamilyTree init error:', e); }
-  }
+      const ageCanvas = document.getElementById('ageBar');
+      if (ageCanvas) {
+        const members = await DB.getAll('members');
+        const buckets = ChartKit.ageBuckets(members);
+        ChartKit.renderAgeBar(ageCanvas, buckets);
+      }
+    } catch (e) { console.error('loadStatsCharts error:', e); }
+  },
 
-  // 祭奠堂
-  if (currentPage === 'memorial') {
-    if (typeof Memorial !== 'undefined') {
-      try { await Memorial.init(); } catch(e) { console.error('Memorial init error:', e); }
-    }
-    if (typeof Effects !== 'undefined') {
-      try { Effects.startAll(); } catch(e) {}
-    }
-  }
-
-  }
-
+  /* ========== 操作日志 ========== */
+  async loadLogs() {
+    const box = document.getElementById('logList');
+    if (!box) return;
+    try {
+      const logs = await DB.getAll('logs');
+      if (!logs.length) {
+        box.innerHTML = '<div style="font-size:0.82rem;color:var(--text-muted);padding:8px 0;">暂无操作日志</div>';
+        return;
+      }
+      box.innerHTML = logs.map(l =>
+        '<div class="log-item">' +
+        '<span class="time">' + this._fmtDate(l.timestamp) + '</span>' +
+        '<span class="action">' + this.esc(l.action || '') + '</span>' +
+        '<span class="desc">' + this.esc(l.detail || '') + '</span>' +
+        '</div>').join('');
+    } catch (e) { console.error('loadLogs error:', e); }
+  },
 };
 
-// 页面加载完成后初始化
+/* 页面加载完成后初始化 */
 document.addEventListener('DOMContentLoaded', () => App._initPage());
-
-
-
-
-
-
-

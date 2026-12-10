@@ -21,7 +21,7 @@ const FamilyTree = (() => {
     nodeH: 80,              // 单人节点高度
     nodeHSpouse: 100,       // 夫妻同框高度
     hGap: 24,               // 兄弟节点水平间距
-    vGap: 100,              // 代际垂直间距（核心：拉开代际距离）
+    vGap: 165,              // 代际垂直间距（须大于节点高度，连线才有可见长度）
     levelPad: 80,           // 左右留白
     colorMale: '#8B4513',
     colorFemale: '#8B0000',
@@ -36,10 +36,12 @@ const FamilyTree = (() => {
     if (!container) return;
     onClickNode = clickCb;
 
-    // 构建层级结构
-    container.innerHTML = '';
     container.style.position = 'relative';
     container.style.overflow = 'hidden';
+
+    // 只清理上一次生成的图层，保留图例与工具栏按钮
+    if (svgLayer && svgLayer.parentNode) svgLayer.parentNode.removeChild(svgLayer);
+    if (nodesLayer && nodesLayer.parentNode) nodesLayer.parentNode.removeChild(nodesLayer);
 
     // SVG 连线层（底层）
     svgLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -157,14 +159,13 @@ const FamilyTree = (() => {
   function onClick(e) {
     const btn = e.target.closest('.tree-collapse-btn');
     if (btn) {
-      const id = parseInt(btn.dataset.id);
-      toggleCollapse(id);
+      toggleCollapse(btn.dataset.id);
       return;
     }
     const nodeEl = e.target.closest('.tree-node');
     if (nodeEl && !isDragging && onClickNode) {
-      const id = parseInt(nodeEl.dataset.id);
-      if (id) onClickNode(id);
+      const id = nodeEl.dataset.id;
+      if (id !== undefined && id !== null && id !== '') onClickNode(id);
     }
   }
 
@@ -197,61 +198,69 @@ const FamilyTree = (() => {
     };
     rootsCopy.forEach(markStatus);
 
-    // 计算每个节点的子树宽度（单位数）
+    // 计算每个节点的子树像素宽度
     function calcWidth(node) {
-      if (!node.children || node.children.length === 0 || collapsedSet.has(node.id)) {
-        node._treeWidth = 1;
-        return 1;
+      const own = getNodeW(node);
+      if (!node.children || node.children.length === 0 || collapsedSet.has(String(node.id))) {
+        node._childrenWidth = 0;
+        node._subWidth = own;
+        return own;
       }
       let w = 0;
-      node.children.forEach(c => { w += calcWidth(c); });
-      node._treeWidth = Math.max(w, 1);
-      return node._treeWidth;
+      node.children.forEach((c, i) => {
+        w += calcWidth(c);
+        if (i > 0) w += C.hGap;
+      });
+      node._childrenWidth = w;
+      node._subWidth = Math.max(w, own);
+      return node._subWidth;
     }
 
-    // 分配 X 坐标（单位坐标，后续转像素）
+    // 分配 X 坐标（像素空间）：父节点居中于子女区间，父子严格对齐
     function assignX(node, startX, level) {
       node._level = level;
+      node._y = level;
+      const own = getNodeW(node);
 
-      if (!node.children || node.children.length === 0 || collapsedSet.has(node.id)) {
-        node._x = startX;
-        node._y = level;
-        return startX + 1;
+      if (!node.children || node.children.length === 0 || collapsedSet.has(String(node.id))) {
+        node._x = startX + (node._subWidth - own) / 2;
+        return startX + node._subWidth;
       }
 
-      let cx = startX;
-      node.children.forEach(child => {
+      // 子女在父节点的分配区间内居中
+      const childStart = startX + (node._subWidth - node._childrenWidth) / 2;
+      let cx = childStart;
+      node.children.forEach((child, i) => {
+        if (i > 0) cx += C.hGap;
         cx = assignX(child, cx, level + 1);
       });
 
-      // 父节点居中于所有子女的中心
-      const firstChild = node.children[0];
-      const lastChild = node.children[node.children.length - 1];
-      const center = (firstChild._x + lastChild._x + lastChild._treeWidth - 1) / 2;
-      node._x = center - 0.5;  // 占1个单位宽
-      node._y = level;
-
-      return Math.max(startX + 1, lastChild._x + lastChild._treeWidth);
+      // 父节点在其分配区间内居中（与子女中心重合）
+      node._x = startX + (node._subWidth - own) / 2;
+      return startX + node._subWidth;
     }
 
+    // 多个根并列排布（多始祖分支不再丢失）
     rootsCopy.forEach(r => calcWidth(r));
-    if (rootsCopy.length > 0) {
-      assignX(rootsCopy[0], 0, 0);
-    }
+    let cursor = 0;
+    rootsCopy.forEach(r => {
+      cursor = assignX(r, cursor, 0);
+      cursor += C.hGap * 2; // 根之间留更大间距
+    });
 
     // 扁平化
     const flat = [];
     function flatten(node) {
       flat.push(node);
-      if (node.children && !collapsedSet.has(node.id)) {
+      if (node.children && !collapsedSet.has(String(node.id))) {
         node.children.forEach(c => flatten(c));
       }
     }
     rootsCopy.forEach(r => flatten(r));
 
-    // 单位 → 像素
+    // 像素坐标（_x 已是像素，仅做纵向换算与左边距偏移）
     flat.forEach(n => {
-      n.x = n._x * C.nodeW + n._x * C.hGap + C.levelPad;
+      n.x = n._x + C.levelPad;
       n.y = n._y * C.vGap + 40;
     });
 
@@ -418,8 +427,8 @@ const FamilyTree = (() => {
       const btn = document.createElement('button');
       btn.className = 'tree-collapse-btn';
       btn.dataset.id = node.id;
-      btn.title = collapsedSet.has(node.id) ? '展开子女' : '收起子女';
-      btn.textContent = collapsedSet.has(node.id) ? '+' : '−';
+      btn.title = collapsedSet.has(String(node.id)) ? '展开子女' : '收起子女';
+      btn.textContent = collapsedSet.has(String(node.id)) ? '+' : '−';
       el.appendChild(btn);
     }
 
@@ -427,36 +436,43 @@ const FamilyTree = (() => {
   }
 
   /* ==================== 绘制连线（SVG）==================== */
+  /* 连线在「屏幕坐标」绘制，随缩放/平移实时重算，保证始终贴合节点 */
   function drawConnections() {
-    if (!svgLayer) return;
+    if (!svgLayer || !container) return;
+    const cw = container.offsetWidth;
+    const ch = container.offsetHeight;
+
+    // 高清适配
     const dpr = window.devicePixelRatio || 1;
-    const cw = parseFloat(svgLayer.getAttribute('width')) || container.offsetWidth;
-    const ch = parseFloat(svgLayer.getAttribute('height')) || container.offsetHeight;
+    svgLayer.setAttribute('viewBox', '0 0 ' + cw + ' ' + ch);
+    svgLayer.setAttribute('width', cw * dpr);
+    svgLayer.setAttribute('height', ch * dpr);
+    svgLayer.style.width = cw + 'px';
+    svgLayer.style.height = ch + 'px';
 
     // 清空旧连线
     while (svgLayer.firstChild) svgLayer.removeChild(svgLayer.firstChild);
 
-    // 定义箭头/装饰
-    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-    svgLayer.appendChild(defs);
+    // 树坐标 → 屏幕坐标
+    const sx = tx => offsetX + tx * scale;
+    const sy = ty => offsetY + ty * scale;
 
     allNodes.forEach(p => {
-      if (p._hidden || collapsedSet.has(p.id)) return;
+      if (p._hidden || collapsedSet.has(String(p.id))) return;
       if (!p.children || p.children.length === 0) return;
-
-      const pw = getNodeW(p);
-      const ph = getNodeH(p);
-      const pCx = p.x + pw / 2;
-      const pBottom = p.y + ph;
 
       const visChildren = p.children.filter(c => !c._hidden);
       if (visChildren.length === 0) return;
 
-      const cTop = visChildren[0].y;
+      const pw = getNodeW(p);
+      const ph = getNodeH(p);
+      const pCx = sx(p.x + pw / 2);
+      const pBottom = sy(p.y + ph);
+
+      const cTop = sy(visChildren[0].y);
       const midY = (pBottom + cTop) / 2;
 
-      // 父节点底部中心 → 中间水平线的起点
-      const pathD = buildConnectionPath(pCx, pBottom, visChildren, midY, cTop);
+      const pathD = buildConnectionPath(pCx, pBottom, visChildren, midY, cTop, sx);
       if (!pathD) return;
 
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -467,26 +483,24 @@ const FamilyTree = (() => {
     });
   }
 
-  function buildConnectionPath(pCx, pBottom, children, midY, cTop) {
+  function buildConnectionPath(pCx, pBottom, children, midY, cTop, sx) {
     if (children.length === 0) return null;
 
     const parts = [];
 
     if (children.length === 1) {
-      // 单子女：直接竖线，带圆角折角效果
+      // 单子女：从父底部垂直向下，再折向子节点顶部
       const c = children[0];
-      const cCx = c.x + getNodeW(c) / 2;
-      const r = 8; // 圆角半径
-      // 从父底部向下到中间偏上一点，然后到子顶部
+      const cCx = sx(c.x + getNodeW(c) / 2);
       parts.push(`M ${pCx},${pBottom}`);
       parts.push(`L ${pCx},${midY}`);
       parts.push(`L ${cCx},${cTop}`);
     } else {
-      // 多子女：倒T形树状分支
-      const firstCx = children[0].x + getNodeW(children[0]) / 2;
-      const lastCx = children[children.length - 1].x + getNodeW(children[children.length - 1]) / 2;
+      // 多子女：倒 T 形分支
+      const firstCx = sx(children[0].x + getNodeW(children[0]) / 2);
+      const lastCx = sx(children[children.length - 1].x + getNodeW(children[children.length - 1]) / 2);
 
-      // 主干线：父到底部中间
+      // 主干线：父 → 中间水平线
       parts.push(`M ${pCx},${pBottom}`);
       parts.push(`L ${pCx},${midY}`);
 
@@ -496,7 +510,7 @@ const FamilyTree = (() => {
 
       // 每个子节点的竖线
       children.forEach(c => {
-        const cCx = c.x + getNodeW(c) / 2;
+        const cCx = sx(c.x + getNodeW(c) / 2);
         parts.push(`M ${cCx},${midY}`);
         parts.push(`L ${cCx},${cTop}`);
       });
@@ -543,15 +557,12 @@ const FamilyTree = (() => {
     allNodes = result.flat;
     treeRoots = result.roots;
 
-    // 初始居中
+    // 初始视图：自适应缩放并居中，保证整棵树可见
     if (allNodes.length > 0) {
-      const cw = container ? container.offsetWidth : 1000;
-      const minX = Math.min(...allNodes.map(n => n.x));
-      const maxX = Math.max(...allNodes.map(n => n.x + getNodeW(n)));
-      const center = (minX + maxX) / 2;
-      offsetX = cw / 2 - center;
-      offsetY = 30;
       scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      fitToScreen(true);
     }
     render();
   }
@@ -563,10 +574,11 @@ const FamilyTree = (() => {
   }
 
   function toggleCollapse(id) {
-    if (collapsedSet.has(id)) {
-      collapsedSet.delete(id);
+    const key = String(id);
+    if (collapsedSet.has(key)) {
+      collapsedSet.delete(key);
     } else {
-      collapsedSet.add(id);
+      collapsedSet.add(key);
     }
     layoutAndRender();
   }
@@ -579,7 +591,7 @@ const FamilyTree = (() => {
     scale = Math.max(0.25, scale - 0.2);
     applyTransform();
   }
-  function fitToScreen() {
+  function fitToScreen(keepScale) {
     if (allNodes.length === 0 || !container) return;
     const cw = container.offsetWidth;
     const ch = container.offsetHeight;
@@ -589,7 +601,8 @@ const FamilyTree = (() => {
     const maxY = Math.max(...allNodes.map(n => n.y + getNodeH(n))) + 30;
     const contentW = maxX - minX;
     const contentH = maxY - minY;
-    scale = Math.min(cw / contentW, ch / contentH, 1.5);
+    const fit = Math.min(cw / contentW, ch / contentH, 1.5);
+    scale = keepScale ? Math.min(fit, 1) : fit;
     offsetX = (cw - contentW * scale) / 2 - minX * scale;
     offsetY = (ch - contentH * scale) / 2 - minY * scale;
     applyTransform();
@@ -605,7 +618,7 @@ const FamilyTree = (() => {
     function walk(nodes) {
       nodes.forEach(n => {
         if (n.children && n.children.length > 0) {
-          collapsedSet.add(n.id);
+          collapsedSet.add(String(n.id));
           walk(n.children);
         }
       });

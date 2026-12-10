@@ -38,35 +38,32 @@ const Memorial = {
 
   async loadState() {
     try {
-      const data = await DB.get('settings', 'memorial_state');
-      if (data && data.value) {
-        this.candleLit = data.value.candleLit || 0;
-        this.incenseLit = data.value.incenseLit || 0;
-        this.wineLit = data.value.wineLit || 0;
-        this.offeringLit = data.value.offeringLit || 0;
+      const state = await DB.getSetting('memorial_state');
+      if (state && typeof state === 'object') {
+        this.candleLit = state.candleLit || 0;
+        this.incenseLit = state.incenseLit || 0;
+        this.wineLit = state.wineLit || 0;
+        this.offeringLit = state.offeringLit || 0;
         // 累计计数
-        this.totalCandles = data.value.totalCandles || 0;
-        this.totalIncense = data.value.totalIncense || 0;
-        this.totalWine = data.value.totalWine || 0;
-        this.totalOfferings = data.value.totalOfferings || 0;
+        this.totalCandles = state.totalCandles || 0;
+        this.totalIncense = state.totalIncense || 0;
+        this.totalWine = state.totalWine || 0;
+        this.totalOfferings = state.totalOfferings || 0;
       }
     } catch (e) {}
   },
 
   async saveState() {
     try {
-      await DB.put('settings', {
-        key: 'memorial_state',
-        value: {
-          candleLit: this.candleLit,
-          incenseLit: this.incenseLit,
-          wineLit: this.wineLit,
-          offeringLit: this.offeringLit,
-          totalCandles: this.totalCandles,
-          totalIncense: this.totalIncense,
-          totalWine: this.totalWine,
-          totalOfferings: this.totalOfferings
-        }
+      await DB.setSetting('memorial_state', {
+        candleLit: this.candleLit,
+        incenseLit: this.incenseLit,
+        wineLit: this.wineLit,
+        offeringLit: this.offeringLit,
+        totalCandles: this.totalCandles,
+        totalIncense: this.totalIncense,
+        totalWine: this.totalWine,
+        totalOfferings: this.totalOfferings
       });
     } catch (e) { console.error('save memorial state error:', e); }
   },
@@ -97,7 +94,12 @@ const Memorial = {
         const nameChars = member.name.split('');
         const tablet = document.createElement('div');
         tablet.className = 'tablet-item';
-        tablet.title = member.name + (member.generation ? ' - 第' + member.generation + '世' : '');
+        tablet.dataset.memberId = member.id;
+        tablet.title = member.name + (member.generation ? ' - 第' + member.generation + '世' : '') + (member.death_date ? '（' + member.death_date + '）' : '');
+        tablet.style.cursor = 'pointer';
+        tablet.addEventListener('click', () => {
+          if (typeof App !== 'undefined' && App.showMemberDetail) App.showMemberDetail(member.id);
+        });
 
         let charHtml = '';
         nameChars.forEach((ch, i) => {
@@ -353,26 +355,20 @@ const Memorial = {
   /* ===== 记录访客行为 ===== */
   async logVisitorAction(action) {
     try {
-      const logs = await DB.get('settings', 'memorial_visitor_logs') || { value: [] };
-      const logEntry = {
+      let logs = await DB.getSetting('memorial_visitor_logs');
+      if (!Array.isArray(logs)) logs = [];
+
+      logs.push({
         visitorId: this.visitorId,
         action: action,
         timestamp: new Date().toISOString(),
         date: new Date().toLocaleDateString('zh-CN')
-      };
-
-      if (!logs.value) logs.value = [];
-      logs.value.push(logEntry);
-
-      // 只保留最近1000条记录
-      if (logs.value.length > 1000) {
-        logs.value = logs.value.slice(-1000);
-      }
-
-      await DB.put('settings', {
-        key: 'memorial_visitor_logs',
-        value: logs.value
       });
+
+      // 只保留最近 500 条记录
+      if (logs.length > 500) logs = logs.slice(-500);
+
+      await DB.setSetting('memorial_visitor_logs', logs);
     } catch (e) {
       console.error('log visitor action error:', e);
     }

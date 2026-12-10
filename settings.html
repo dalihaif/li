@@ -3,38 +3,40 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GitHub 配置 - 李氏家谱</title>
+  <title>设置 - 李氏家谱</title>
+  <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%238B0000'/%3E%3Ctext x='50' y='68' text-anchor='middle' font-size='60' font-weight='bold' fill='%23FFD700' font-family='serif'%3E%E6%9D%8E%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-
-  <!-- 顶部导航 -->
   <nav class="navbar">
-    <div class="nav-brand" onclick="location.href='index.html'">
-      <svg class="nav-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
-        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-      </svg>
-      李氏家谱
-    </div>
-    <div class="nav-links">
-      <a href="index.html">首页</a>
-      <a href="members.html">成员</a>
-      <a href="tree.html">家谱树</a>
-      <a href="memorial.html">祭奠堂</a>
-      <a href="messages.html">留言</a>
-      <a href="notices.html">公告</a>
-      <a href="settings.html" class="active">设置</a>
-    </div>
+    <a class="navbar-brand" href="index.html">
+      <div class="brand-icon">李</div>
+      <span>李氏家谱</span>
+    </a>
+    <button class="hamburger-menu" id="hamburgerBtn" aria-label="菜单">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="navbar-nav" id="navLinks">
+      <li><a href="index.html" data-page="dashboard">首页</a></li>
+      <li><a href="members.html" data-page="members">成员</a></li>
+      <li><a href="tree.html" data-page="tree">家族树</a></li>
+      <li><a href="lineage.html" data-page="lineage">世系表</a></li>
+      <li><a href="memorial.html" data-page="memorial">祭奠堂</a></li>
+      <li><a href="messages.html" data-page="messages">留言</a></li>
+      <li><a href="mottos.html" data-page="mottos">家训</a></li>
+      <li><a href="notices.html" data-page="notices">公告</a></li>
+      <li><a href="stats.html" data-page="stats">统计</a></li>
+      <li><a href="settings.html" data-page="settings" class="active">⚙️ 设置</a></li>
+    </ul>
   </nav>
 
-  <div class="container" style="max-width:520px; margin-top:32px;">
-    <h2 style="text-align:center;font-family:var(--font-family);color:var(--wood-dark);letter-spacing:4px;margin-bottom:24px;">
-      ⚙️ GitHub 仓库配置
-    </h2>
+  <div class="main-content" style="max-width:680px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">⚙️ GitHub 仓库配置</div>
+      </div>
 
-    <!-- 配置表单 -->
-    <div class="card" style="padding:28px 24px;">
       <div class="form-group">
         <label>GitHub 用户名（仓库所有者）</label>
         <input type="text" id="cfgOwner" class="form-control" placeholder="如：dalihaif">
@@ -50,65 +52,90 @@
       <div class="form-group">
         <label>Personal Access Token</label>
         <input type="password" id="cfgToken" class="form-control" placeholder="ghp_xxxxxxxxxxxx">
-        <small style="color:var(--text-secondary);font-size:0.78rem;display:block;margin-top:4px;">
+        <div class="form-hint">
           需要 <code>repo</code> 权限。
           <a href="https://github.com/settings/tokens/new?scopes=repo&description=li" target="_blank">点击创建 Token →</a>
-        </small>
+        </div>
       </div>
 
       <div style="display:flex;gap:10px;margin-top:20px;">
-        <button class="btn btn-primary" onclick="saveConfig()" style="flex:1;">💾 保存配置</button>
-        <button class="btn btn-outline" onclick="testConfig()" style="flex:1;">🔍 测试连接</button>
+        <button class="btn btn-primary" id="btnSaveConfig" style="flex:1;">💾 保存配置</button>
+        <button class="btn btn-outline" id="btnTestConfig" style="flex:1;">🔍 测试连接</button>
       </div>
 
       <div id="cfgStatus" style="margin-top:14px;font-size:0.85rem;text-align:center;"></div>
     </div>
 
-    <!-- 使用说明 -->
-    <div class="card" style="margin-top:18px;padding:20px 24px;font-size:0.82rem;color:var(--text-secondary);line-height:1.8;">
-      <h4 style="color:var(--wood-dark);margin-bottom:8px;font-size:0.95rem;">📋 使用说明</h4>
-      <ol style="padding-left:18px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🔧 数据管理</div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-outline" id="btnInitData" style="flex:1;min-width:140px;">📥 初始化数据文件</button>
+        <button class="btn btn-outline" id="btnExportData" style="flex:1;min-width:140px;">📤 导出备份</button>
+        <button class="btn btn-outline" id="btnImportData" style="flex:1;min-width:140px;">📥 导入备份</button>
+      </div>
+      <input type="file" id="importFile" accept=".json" style="display:none;">
+      <div id="dataStatus" style="margin-top:10px;font-size:0.82rem;"></div>
+      <div id="dataStats" style="margin-top:10px;font-size:0.82rem;color:var(--text-muted);"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🎨 界面与特效</div>
+      </div>
+      <div class="toolbar" style="margin-bottom:0;">
+        <span style="font-size:0.85rem;color:var(--text-secondary);">动态特效（香火 / 烛光 / 花瓣）</span>
+        <div class="toggle-switch" id="effectsSwitch" style="margin-left:auto;cursor:pointer;"></div>
+      </div>
+      <div class="form-hint" style="margin-top:8px;">
+        关闭后祭奠堂与首页将不再播放粒子动画，低配设备建议关闭。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📋 使用说明</div>
+      </div>
+      <ol style="padding-left:18px;font-size:0.82rem;color:var(--text-secondary);line-height:1.9;">
         <li>在 GitHub 创建仓库（建议设为 <strong>私有</strong>，族谱数据仅家人可见）</li>
-        <li>在仓库 <a href="https://github.com/settings/tokens/new?scopes=repo&description=li" target="_blank">创建 Personal Access Token</a>，勾选 <code>repo</code> 权限</li>
+        <li>在仓库 <a href="https://github.com/settings/tokens/new?scopes=repo&description=li" target="_blank">创建 Token</a>，勾选 <code>repo</code> 权限</li>
         <li>填写上方表单并保存</li>
         <li>首次使用请点击「📥 初始化数据文件」在仓库中创建数据文件</li>
-        <li>配置会保存在浏览器本地，换电脑需重新填写</li>
+        <li>配置保存在浏览器本地，换电脑需重新填写</li>
       </ol>
     </div>
 
-    <!-- 数据管理 -->
-    <div class="card" style="margin-top:18px;padding:20px 24px;">
-      <h4 style="color:var(--wood-dark);margin-bottom:12px;font-size:0.95rem;">🔧 数据管理</h4>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button class="btn btn-outline" onclick="initDataFile()" style="flex:1;min-width:140px;">📥 初始化数据文件</button>
-        <button class="btn btn-outline" onclick="exportData()" style="flex:1;min-width:140px;">📤 导出备份</button>
-        <button class="btn btn-outline" onclick="importData()" style="flex:1;min-width:140px;">📥 导入备份</button>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🚀 部署到 GitHub Pages</div>
       </div>
-      <input type="file" id="importFile" accept=".json" style="display:none;" onchange="doImport(event)">
-      <div id="dataStatus" style="margin-top:10px;font-size:0.82rem;"></div>
-    </div>
-
-    <!-- 部署说明 -->
-    <div class="card" style="margin-top:18px;padding:20px 24px;font-size:0.82rem;color:var(--text-secondary);line-height:1.8;">
-      <h4 style="color:var(--wood-dark);margin-bottom:8px;font-size:0.95rem;">🚀 部署到 GitHub Pages</h4>
-      <ol style="padding-left:18px;">
-        <li>确保仓库已推送最新代码（含 <code>settings.html</code>）</li>
+      <ol style="padding-left:18px;font-size:0.82rem;color:var(--text-secondary);line-height:1.9;">
+        <li>确保仓库已推送最新代码</li>
         <li>进入仓库 Settings → Pages → Source 选择 <code>main</code> 分支</li>
         <li>访问 <code>https://你的用户名.github.io/仓库名/</code></li>
         <li>首次打开页面，点击右上角 ⚙️ 填写仓库配置</li>
-        <li>填写与你创建 Token 时相同的 GitHub 用户名</li>
       </ol>
-    </div>
-
-    <div style="text-align:center;margin:24px 0 32px;font-size:0.78rem;color:var(--text-secondary);">
-      <a href="index.html" style="color:var(--gold-dark);">← 返回首页</a>
     </div>
   </div>
 
   <!-- Toast -->
   <div id="toast" class="toast"></div>
 
+  <!-- 页脚 -->
+  <div class="footer">
+    <span>访问量 <span id="busuanzi_value_site_pv">0</span> 次</span>
+    <span style="margin-left:12px;">访客数 <span id="busuanzi_value_site_uv">0</span> 人</span>
+    <span style="margin-left:12px;">本页 <span id="busuanzi_value_page_pv">0</span> 次</span>
+    李氏家谱 · 慎终追远
+  </div>
+
+  <script src="js/busuanzi.js"></script>
   <script src="js/github-api.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/effects.js"></script>
+
   <script>
     /* ========== 页面初始化 ========== */
     document.addEventListener('DOMContentLoaded', () => {
@@ -123,7 +150,28 @@
           document.getElementById('cfgToken').value = c.token || '';
           showStatus('已有配置，可直接使用 ✅', 'green');
         }
-      } catch (e) {}
+      } catch (e) { }
+
+      // 按钮绑定
+      document.getElementById('btnSaveConfig').addEventListener('click', saveConfig);
+      document.getElementById('btnTestConfig').addEventListener('click', testConfig);
+      document.getElementById('btnInitData').addEventListener('click', initDataFile);
+      document.getElementById('btnExportData').addEventListener('click', exportData);
+      document.getElementById('btnImportData').addEventListener('click', () => document.getElementById('importFile').click());
+      document.getElementById('importFile').addEventListener('change', doImport);
+
+      // 特效开关
+      Effects.init().then(() => {
+        const sw = document.getElementById('effectsSwitch');
+        if (sw) {
+          sw.addEventListener('click', async () => {
+            const on = await Effects.toggle();
+            showStatus(on ? '✅ 特效已开启' : 'ℹ️ 特效已关闭', on ? 'green' : '#B8860B');
+          });
+        }
+      });
+
+      loadDataStats();
     });
 
     /* 保存配置 */
@@ -137,9 +185,9 @@
         showStatus('❌ 请填写所有必填项', 'red');
         return;
       }
-
       GitHubAPI.saveConfig({ owner, repo, branch, token });
       showStatus('✅ 配置已保存！现在可以测试连接了。', 'green');
+      loadDataStats();
     }
 
     /* 测试连接 */
@@ -153,6 +201,7 @@
         const ok = await GitHubAPI.verifyToken();
         if (ok) {
           showStatus('✅ 连接成功！GitHub Token 有效，仓库可访问。', 'green');
+          loadDataStats();
         } else {
           showStatus('❌ Token 无效或仓库不可访问，请检查配置。', 'red');
         }
@@ -161,33 +210,31 @@
       }
     }
 
-    /* 初始化数据文件（在仓库中创建 data/family.json） */
+    /* 初始化数据文件 */
     async function initDataFile() {
       if (!GitHubAPI.isConfigured()) {
         showStatus('❌ 请先保存配置', 'red');
         return;
       }
-      if (!confirm('确认在仓库中创建 data/family.json 数据文件？\n如果文件已存在会被覆盖为空白数据。')) return;
+      if (!confirm('确认在仓库中创建 data/family.json 数据文件？\n如果文件已存在会提示而不会覆盖。')) return;
 
-      showStatus('⏳ 正在创建数据文件...', '#B8860B');
+      showStatus('⏳ 正在检查数据文件...', '#B8860B');
       try {
-        const emptyData = { members: [], messages: [], mottos: [], notices: [], settings: {} };
-        // 尝试读取，如果存在就用已有内容
         const existing = await GitHubAPI.readFile('data/family.json');
         if (existing) {
           showStatus('ℹ️ 数据文件已存在，无需初始化。', '#B8860B');
           return;
         }
-      } catch (e) {}
+      } catch (e) { }
 
       try {
-        await GitHubAPI.writeFile(
-          'data/family.json',
-          JSON.stringify({ members: [], messages: [], mottos: [], notices: [], settings: {} }, null, 2),
-          null,
-          '初始化族谱数据文件'
-        );
+        const empty = {
+          members: [], messages: [], mottos: [], notices: [],
+          lifeEvents: [], photos: [], logs: [], settings: []
+        };
+        await GitHubAPI.writeFile('data/family.json', JSON.stringify(empty, null, 2), null, '初始化族谱数据文件');
         showStatus('✅ 数据文件创建成功！现在可以使用了。', 'green');
+        loadDataStats();
       } catch (e) {
         showStatus('❌ 创建失败：' + e.message, 'red');
       }
@@ -196,7 +243,7 @@
     /* 导出备份 */
     async function exportData() {
       if (!GitHubAPI.isConfigured()) {
-        showStatus('❌ 请先保存配置', 'red');
+        showDataStatus('❌ 请先保存配置', 'red');
         return;
       }
       try {
@@ -205,18 +252,13 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `李氏家谱备份_${new Date().toISOString().slice(0,10)}.json`;
+        a.download = '李氏家谱备份_' + new Date().toISOString().slice(0, 10) + '.json';
         a.click();
         URL.revokeObjectURL(url);
         showDataStatus('✅ 备份文件已下载', 'green');
       } catch (e) {
         showDataStatus('❌ 导出失败：' + e.message, 'red');
       }
-    }
-
-    /* 触发导入文件选择 */
-    function importData() {
-      document.getElementById('importFile').click();
     }
 
     /* 执行导入 */
@@ -231,10 +273,34 @@
         showDataStatus('⏳ 正在导入数据...', '#B8860B');
         await GitHubAPI.saveData(data);
         showDataStatus('✅ 导入成功！刷新页面即可看到新数据。', 'green');
+        loadDataStats();
       } catch (e) {
         showDataStatus('❌ 导入失败：' + e.message, 'red');
       }
       event.target.value = '';
+    }
+
+    /* 读取数据概览 */
+    async function loadDataStats() {
+      const box = document.getElementById('dataStats');
+      if (!box) return;
+      if (!GitHubAPI.isConfigured()) {
+        box.innerHTML = '尚未配置仓库，配置后可查看数据概览。';
+        return;
+      }
+      try {
+        const data = await GitHubAPI.loadData();
+        const members = (data.members || []).length;
+        const gen = {};
+        (data.members || []).forEach(m => { const g = parseInt(m.generation, 10) || 0; if (g) gen[g] = (gen[g] || 0) + 1; });
+        const gens = Object.keys(gen).map(Number).sort((a, b) => a - b);
+        box.innerHTML = '当前仓库：成员 <b>' + members + '</b> 人 · 世代 <b>' +
+          (gens.length ? gens[0] + '–' + gens[gens.length - 1] : '—') + '</b> · ' +
+          '留言 <b>' + (data.messages || []).length + '</b> · 家训 <b>' + (data.mottos || []).length + '</b> · ' +
+          '公告 <b>' + (data.notices || []).length + '</b>';
+      } catch (e) {
+        box.innerHTML = '读取数据失败：' + e.message;
+      }
     }
 
     /* 状态提示 */

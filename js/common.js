@@ -89,15 +89,33 @@ function initNavigation() {
   }
 }
 
+// 页面名 → 文件名 的已知映射（用于文件名反查）
+const KNOWN_PAGES = {
+  'index.html': 'dashboard',
+  'members.html': 'members',
+  'tree.html': 'tree',
+  'lineage.html': 'lineage',
+  'memorial.html': 'memorial',
+  'messages.html': 'messages',
+  'mottos.html': 'mottos',
+  'notices.html': 'notices',
+  'stats.html': 'stats',
+  'settings.html': 'settings',
+};
+
 // 获取当前页面名称
 function getCurrentPageName() {
+  // 1. 先按文件名反查（最可靠，不依赖 DOM 状态）
   const path = window.location.pathname;
   const fileName = path.split('/').pop();
-  
-  if (!fileName || fileName === '' || fileName === 'index.html') {
-    return 'dashboard';
-  }
-  
+  if (fileName && KNOWN_PAGES[fileName]) return KNOWN_PAGES[fileName];
+  if (!fileName || fileName === '' || fileName === 'index.html') return 'dashboard';
+
+  // 2. 回退：取导航栏中标记为 active 的链接
+  const activeLink = document.querySelector('.navbar-nav a.active[data-page]');
+  if (activeLink) return activeLink.getAttribute('data-page');
+
+  // 3. 兜底
   return fileName.replace('.html', '');
 }
 

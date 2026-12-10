@@ -21,6 +21,7 @@
       <li><a href="index.html" data-page="dashboard" class="active">首页</a></li>
       <li><a href="members.html" data-page="members">成员</a></li>
       <li><a href="tree.html" data-page="tree">家族树</a></li>
+      <li><a href="lineage.html" data-page="lineage">世系表</a></li>
       <li><a href="memorial.html" data-page="memorial">祭奠堂</a></li>
       <li><a href="messages.html" data-page="messages">留言</a></li>
       <li><a href="mottos.html" data-page="mottos">家训</a></li>
@@ -29,7 +30,7 @@
       <li><a href="settings.html" data-page="settings">⚙️ 设置</a></li>
     </ul>
   </nav>
-  
+
   <div class="main-content">
     <div class="stats-grid">
       <div class="stat-card">
@@ -67,6 +68,21 @@
           <div class="stat-label">已故</div>
         </div>
       </div>
+      <div class="stat-card">
+        <div class="stat-icon gold">代</div>
+        <div class="stat-info">
+          <div class="stat-value" id="statGenerations">—</div>
+          <div class="stat-label">世代跨度</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">李氏字辈</div>
+        <button class="btn btn-ghost btn-sm" id="btnEditGenerationPoem">编辑字辈</button>
+      </div>
+      <div id="generationPoemDisplay"></div>
     </div>
 
     <div class="card">
@@ -85,27 +101,62 @@
 
     <div class="card">
       <div class="card-header">
+        <div class="card-title">家族公告</div>
+        <button class="btn btn-ghost btn-sm" onclick="App.navigateTo('notices')">查看全部</button>
+      </div>
+      <div id="noticePreview"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
         <div class="card-title">快捷功能</div>
       </div>
       <div class="quick-actions">
         <button class="btn btn-secondary" onclick="App.navigateTo('tree')">家族树</button>
+        <button class="btn btn-secondary" onclick="App.navigateTo('lineage')">世系表</button>
         <button class="btn btn-secondary" onclick="App.navigateTo('memorial')">祭奠堂</button>
         <button class="btn btn-outline" onclick="App.navigateTo('members')">成员管理</button>
         <button class="btn btn-outline" onclick="App.navigateTo('stats')">统计分析</button>
         <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">导入数据</button>
+        <button class="btn btn-outline" onclick="App.exportData()">导出备份</button>
         <button class="btn btn-outline" onclick="App.refreshAll()">刷新数据</button>
       </div>
     </div>
     <input type="file" id="importFile" accept=".json" style="display:none;">
   </div>
 
-  
-  <!-- 通用弹窗 -->
-  <div class="modal-overlay" id="modalOverlay">
+  <!-- 字辈诗编辑弹窗 -->
+  <div class="modal-overlay" id="generationPoemModal" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">编辑字辈诗</h3>
+        <button class="modal-close" id="btnCloseGenerationPoem">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>郡望 / 祖籍</label>
+          <input type="text" class="form-control" id="ancestralHomeInput" placeholder="如：陇西">
+          <div class="form-hint">李氏郡望：陇西、赵郡、延庆等</div>
+        </div>
+        <div class="form-group">
+          <label>字辈诗</label>
+          <textarea class="form-control" id="generationPoemInput" rows="3" placeholder="按辈输入，如：正大光明承先启后…"></textarea>
+          <div class="form-hint">每字对应一代，第 n 字即第 n 世用字</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnCloseGenerationPoem2">取消</button>
+        <button type="button" class="btn btn-primary" id="btnSaveGenerationPoem">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通用弹窗（成员表单） -->
+  <div class="modal-overlay" id="modalOverlay" style="display:none;">
     <div class="modal">
       <div class="modal-header">
         <h3 class="modal-title" id="modalTitle">标题</h3>
-        <button class="modal-close" onclick="closeModal()">&times;</button>
+        <button class="modal-close" onclick="App.closeModal()">&times;</button>
       </div>
       <div class="modal-body" id="modalBody">
 <form id="formMember">
@@ -237,9 +288,10 @@
             <button type="button" class="btn btn-ghost btn-sm" id="btnSelectSpouse">选择</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btnClearSpouse" style="color:var(--danger);">清除</button>
           </div>
+          <div class="form-hint">支持多选（二婚 / 继配）</div>
           <div id="relationPicker_spouse" style="display:none;margin-top:8px;"></div>
         </div>
-      
+
         <div class="modal-footer">
       <button type="button" class="btn btn-ghost" id="btnCancelForm">取消</button>
       <button type="submit" class="btn btn-primary">保存</button>
@@ -249,89 +301,23 @@
   </div>
 </div>
 
-<!-- ===== 成员详情弹窗 ===== -->
-<div class="modal-overlay" id="detailModalOverlay" style="display:none;">
-  <div class="modal wide">
-    <div class="modal-header">
-      <div class="modal-title">成员详情</div>
-      <button class="modal-close" id="btnCloseDetail">&times;</button>
-    
-        <button class="modal-btn" id="btnEditFromDetail" onclick="App.showMemberForm(window.currentDetailId)">修改</button></div>
-    <div class="modal-body">
-      <div class="detail-header">
-        <div class="detail-avatar male" id="detailAvatar">?</div>
-        <div class="detail-info">
-          <h2 id="detailName">—</h2>
-          <div class="detail-meta">
-            <span class="tag tag-male" id="detailGenderTag">男</span>
-            <span class="tag tag-primary" id="detailGenerationTag">第1代</span>
-            <span class="tag tag-gold" id="detailAgeTag">?岁</span>
-          </div>
-        </div>
-      </div>
-      <div class="detail-section">
-        <h4>基本信息</h4>
-        <div class="detail-grid">
-          <div class="detail-item"><span class="dl">出生日期</span><span class="dv" id="detailBirthDate">—</span></div>
-          <div class="detail-item"><span class="dl">逝世日期</span><span class="dv" id="detailDeathDate">—</span></div>
-          <div class="detail-item"><span class="dl">排行</span><span class="dv" id="detailBirthOrder">—</span></div>
-          <div class="detail-item"><span class="dl">民族</span><span class="dv" id="detailEthnicity">—</span></div>
-        </div>
-      </div>
-      <div class="detail-section">
-        <h4>传统文化信息</h4>
-        <div class="detail-grid">
-          <div class="detail-item"><span class="dl">字</span><span class="dv" id="detailCourtesyName">—</span></div>
-          <div class="detail-item"><span class="dl">号</span><span class="dv" id="detailArtName">—</span></div>
-          <div class="detail-item"><span class="dl">祖籍/郡望</span><span class="dv" id="detailAncestralHome">—</span></div>
-          <div class="detail-item"><span class="dl">辈分字</span><span class="dv" id="detailGenerationPoem">—</span></div>
-          <div class="detail-item"><span class="dl">安葬地</span><span class="dv" id="detailBurialSite">—</span></div>
-        </div>
-      </div>
-      <div class="detail-section">
-        <h4>联系与工作</h4>
-        <div class="detail-grid">
-          <div class="detail-item"><span class="dl">学历</span><span class="dv" id="detailEducation">—</span></div>
-          <div class="detail-item"><span class="dl">职业</span><span class="dv" id="detailCareer">—</span></div>
-          <div class="detail-item"><span class="dl">电话</span><span class="dv" id="detailPhone">—</span></div>
-          <div class="detail-item"><span class="dl">地址</span><span class="dv" id="detailAddress">—</span></div>
-        </div>
-      </div>
-      <div class="detail-section">
-        <h4>个人简介</h4>
-        <p style="font-size:0.85rem;color:var(--text-secondary);white-space:pre-wrap;" id="detailBio">—</p>
-      </div>
-      <div class="detail-section">
-        <h4>家族关系</h4>
-        <div class="relation-list" id="detailRelations"></div>
-      </div>
-      <div class="detail-section">
-        <h4>生平大事</h4>
-        <div id="detailLifeEvents" style="font-size:0.85rem;color:var(--text-secondary);">暂无记录</div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-danger btn-sm" id="btnDeleteDetail" style="margin-right:auto;">删除</button>
-      <button class="btn btn-outline" id="btnEditDetail">编辑</button>
-      <button class="btn btn-primary" onclick="App.closeDetailModal()">关闭</button>
-    </div>
-  </div>
-</div>
-
-
-
 <!-- Toast 提示 -->
   <div id="toast" class="toast"></div>
+
   <!-- 页脚 -->
   <div class="footer">
-    <span>访问量 <span id="localPv">0</span> 次</span>
-    <span style="margin-left:12px;">访客数 <span id="localUv">0</span> 人</span>
+    <span>访问量 <span id="busuanzi_value_site_pv">0</span> 次</span>
+    <span style="margin-left:12px;">访客数 <span id="busuanzi_value_site_uv">0</span> 人</span>
+    <span style="margin-left:12px;">本页 <span id="busuanzi_value_page_pv">0</span> 次</span>
     李氏家谱 · 慎终追远
   </div>
-  <script src="js/github-api.js"></script>
-  <script src="js/github-api.js"></script>
+
+  <script src="js/busuanzi.js"></script>
+<script src="js/github-api.js"></script>
   <script src="js/common.js"></script>
   <script src="js/db.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/detail-modal.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

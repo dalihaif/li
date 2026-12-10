@@ -428,13 +428,14 @@ body {
   background-size: 40px 40px, 40px 40px, 100% 100%;
 }
 
-/* SVG 连线层 */
+/* SVG 连线层（按屏幕坐标绘制，随缩放平移实时重算） */
 .tree-svg-layer {
   position: absolute;
   top: 0; left: 0;
   width: 100%; height: 100%;
   pointer-events: none;
   z-index: 1;
+  transform-origin: 0 0;
 }
 
 /* DOM 节点层 */
@@ -2007,3 +2008,342 @@ select.form-control { appearance: auto; }
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
 }
+
+/* ==========================================
+   新增组件：世系表 / 图表 / 字辈诗 / 关系选择器
+   ========================================== */
+
+/* ========== 世系表 ========== */
+.lineage-card { padding: 20px 24px; }
+.lineage-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lineage-search { min-width: 200px; flex: 0 1 260px; }
+.lineage-summary {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 12px 4px 16px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.lineage-stat b { color: var(--cinnabar); font-size: 1.05rem; margin: 0 2px; }
+
+.lineage-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-light);
+}
+.lineage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  min-width: 720px;
+}
+.lineage-table thead th {
+  background: var(--wood-light);
+  color: var(--gold);
+  font-weight: 600;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 0.78rem;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.lineage-gen-row th {
+  background: linear-gradient(90deg, rgba(139,0,0,0.14), rgba(212,175,55,0.12));
+  color: var(--cinnabar);
+  font-family: 'STSong', 'SimSun', serif;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-light);
+}
+.lineage-gen-label { font-size: 0.9rem; letter-spacing: 2px; }
+.lineage-gen-count { float: right; font-size: 0.75rem; color: var(--text-muted); font-weight: 400; }
+.lineage-member-row td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-light);
+  vertical-align: middle;
+}
+.lineage-member-row:hover { background: rgba(212,175,55,0.1); }
+.lineage-member-row.lineage-dim { opacity: 0.35; }
+.lc-name { font-weight: 700; cursor: pointer; }
+.lc-name:hover { text-decoration: underline; }
+.lc-male { color: var(--male); }
+.lc-female { color: var(--female); }
+.lc-gen { text-align: center; color: var(--text-light); }
+.lc-relation, .lc-spouse { color: var(--text-secondary); }
+.lc-life { color: var(--text-light); font-size: 0.78rem; white-space: nowrap; }
+.lc-note { color: var(--text-muted); font-size: 0.78rem; }
+.lineage-empty { text-align: center; padding: 40px 12px; color: var(--text-muted); }
+.lineage-hint {
+  margin-top: 14px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ========== 图表 ========== */
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.chart-section { padding: 18px 20px; margin-bottom: 0; }
+.chart-section .bar-chart { position: relative; height: 220px; }
+.chart-section .bar-chart canvas { width: 100%; height: 100%; display: block; }
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-top: 10px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.lc-male-bg { background: #8B4513; }
+.lc-female-bg { background: #8B0000; }
+.stat-icon.gold { background: rgba(212,175,55,0.18); }
+.stat-icon.teal { background: rgba(0,128,128,0.12); }
+
+/* ========== 字辈诗 ========== */
+.poem-home {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: 12px;
+}
+.poem-chars {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.poem-char {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--gold-light);
+  color: var(--wood-dark);
+  font-family: 'STSong', 'SimSun', serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  border: 1px solid var(--gold);
+}
+.poem-hint { margin-top: 10px; font-size: 0.72rem; color: var(--text-muted); text-align: center; }
+.poem-empty { font-size: 0.82rem; color: var(--text-muted); text-align: center; padding: 16px 0; }
+
+/* ========== 公告预览 ========== */
+.notice-preview-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 0.85rem;
+}
+.notice-preview-item:last-child { border-bottom: none; }
+.notice-preview-title { color: var(--text-primary); font-weight: 500; }
+.notice-preview-time { color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
+
+/* ========== 关系选择器增强 ========== */
+.relation-picker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: rgba(212,175,55,0.08);
+  border-bottom: 1px solid var(--border-light);
+}
+.relation-picker-tip { font-size: 0.72rem; color: var(--text-muted); }
+.relation-picker-label { display: flex; align-items: center; gap: 6px; cursor: pointer; width: 100%; }
+.relation-picker-check { cursor: pointer; accent-color: var(--cinnabar); }
+.relation-picker-meta { color: var(--text-muted); font-size: 0.72rem; }
+
+/* ========== 家族关系标签 ========== */
+.rel-label {
+  display: inline-block;
+  min-width: 30px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.rel-male { color: var(--male); background: var(--male-light); }
+.rel-female { color: var(--female); background: var(--female-light); }
+.rel-gold { color: var(--gold-dark); background: rgba(212,175,55,0.15); }
+.rel-cinnabar { color: var(--cinnabar); background: rgba(139,0,0,0.08); }
+
+/* ========== 生平大事 ========== */
+.life-event-item {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 0.85rem;
+}
+.life-event-item:last-child { border-bottom: none; }
+.life-event-date { color: var(--text-muted); font-size: 0.75rem; margin-right: 10px; }
+.life-event-title { color: var(--text-primary); font-weight: 500; }
+.life-event-desc { margin-top: 3px; color: var(--text-secondary); font-size: 0.8rem; }
+
+/* ========== 列表项通用 ========== */
+.text-list-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.text-list-item-head h3 { flex: 1; margin: 0; }
+.text-list-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.notice-pin { color: var(--gold-dark); }
+.msg-item {
+  padding: 16px;
+  border-bottom: 1px solid rgba(139,69,19,0.15);
+  margin-bottom: 8px;
+}
+.msg-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.msg-author { color: var(--cinnabar); }
+.msg-time { color: var(--text-muted); font-size: 0.75rem; }
+.msg-content { color: var(--text-secondary); line-height: 1.8; white-space: pre-wrap; }
+.msg-delete { margin-top: 8px; padding: 4px 10px; font-size: 0.72rem; }
+
+/* ========== 响应式 ========== */
+@media (max-width: 768px) {
+  .chart-grid { grid-template-columns: 1fr; }
+  .lineage-actions { width: 100%; }
+  .lineage-search { flex: 1 1 100%; }
+  .lineage-card { padding: 14px; }
+}
+
+/* ========== 打印（世系表） ========== */
+@media print {
+  body { background: #fff; }
+  .navbar, .footer, .lineage-actions, .lineage-hint, .toast { display: none !important; }
+  .main-content { max-width: none; padding: 0; }
+  .card { border: none; box-shadow: none; padding: 0; }
+  .lineage-table-wrap { border: none; background: #fff; overflow: visible; }
+  .lineage-table { min-width: 0; font-size: 11px; }
+  .lineage-table thead th { background: #eee !important; color: #000 !important; }
+  .lineage-gen-row th { background: #f6f6f6 !important; color: #000 !important; }
+  .lineage-member-row { page-break-inside: avoid; }
+  .lineage-member-row.lineage-dim { opacity: 1; }
+}
+
+/* ========== 成员计数条 ========== */
+.member-count-bar {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-light);
+  text-align: right;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.member-count-bar span { color: var(--cinnabar); font-weight: 700; font-size: 0.95rem; }
+
+/* ========== 家族树：图例与工具栏 ========== */
+.tree-legend {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  background: rgba(255, 251, 245, 0.92);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.legend-dot.male { background: var(--male); }
+.legend-dot.female { background: var(--female); }
+
+.tree-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  background: rgba(255, 251, 245, 0.92);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.tree-ctrl-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-light);
+  border-radius: 5px;
+  background: var(--paper-light);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tree-ctrl-btn:hover {
+  background: var(--gold-light);
+  color: var(--wood-dark);
+  border-color: var(--gold);
+}
+.tree-ctrl-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-light);
+  margin: 0 3px;
+}
+
+/* ========== 数据加载失败提示 ========== */
+.data-error-box {
+  display: none;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  border: 1px solid var(--danger);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: rgba(192,57,43,0.06);
+}
+.data-error-icon { font-size: 1.6rem; line-height: 1; }
+.data-error-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.data-error-text strong { color: var(--danger); font-size: 0.92rem; }
+.data-error-text span { color: var(--text-secondary); font-size: 0.8rem; word-break: break-all; }

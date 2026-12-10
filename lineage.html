@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>李氏家谱 - 世系表</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%238B0000'/%3E%3Ctext x='50' y='68' text-anchor='middle' font-size='60' font-weight='bold' fill='%23FFD700' font-family='serif'%3E%E6%9D%8E%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <nav class="navbar">
+    <a class="navbar-brand" href="index.html">
+      <div class="brand-icon">李</div>
+      <span>李氏家谱</span>
+    </a>
+    <button class="hamburger-menu" id="hamburgerBtn" aria-label="菜单">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="navbar-nav" id="navLinks">
+      <li><a href="index.html" data-page="dashboard">首页</a></li>
+      <li><a href="members.html" data-page="members">成员</a></li>
+      <li><a href="tree.html" data-page="tree">家族树</a></li>
+      <li><a href="lineage.html" data-page="lineage" class="active">世系表</a></li>
+      <li><a href="memorial.html" data-page="memorial">祭奠堂</a></li>
+      <li><a href="messages.html" data-page="messages">留言</a></li>
+      <li><a href="mottos.html" data-page="mottos">家训</a></li>
+      <li><a href="notices.html" data-page="notices">公告</a></li>
+      <li><a href="stats.html" data-page="stats">统计</a></li>
+      <li><a href="settings.html" data-page="settings">⚙️ 设置</a></li>
+    </ul>
+  </nav>
+
+  <div class="main-content">
+    <div class="card lineage-card">
+      <div class="card-header">
+        <div class="card-title">李氏世系表</div>
+        <div class="lineage-actions">
+          <div class="search-input lineage-search">
+            <span style="color:var(--text-muted);font-size:0.8rem;">搜</span>
+            <input type="text" id="lineageSearch" placeholder="按姓名 / 排行 / 生卒年筛选..." style="font-size:0.85rem;">
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btnExportLineage">📤 导出 CSV</button>
+          <button class="btn btn-outline btn-sm" id="btnPrintLineage">🖨️ 打印</button>
+        </div>
+      </div>
+
+      <div class="lineage-summary" id="lineageSummary"></div>
+
+      <div class="lineage-table-wrap">
+        <table class="lineage-table">
+          <thead>
+            <tr>
+              <th style="width:14%;">姓名</th>
+              <th style="width:8%;">世代</th>
+              <th style="width:16%;">父子关系</th>
+              <th style="width:16%;">配偶</th>
+              <th style="width:24%;">生卒年月</th>
+              <th style="width:22%;">排行 / 郡望</th>
+            </tr>
+          </thead>
+          <tbody id="lineageBody">
+            <tr><td colspan="6" class="lineage-empty">加载中…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="lineage-hint">
+        点击姓名可查看成员详情 · 世系表按世代从上至下排列，可直接打印装订成册
+      </div>
+    </div>
+  </div>
+
+  <!-- 成员详情弹窗 -->
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- 页脚 -->
+  <div class="footer">
+    <span>访问量 <span id="busuanzi_value_site_pv">0</span> 次</span>
+    <span style="margin-left:12px;">访客数 <span id="busuanzi_value_site_uv">0</span> 人</span>
+    <span style="margin-left:12px;">本页 <span id="busuanzi_value_page_pv">0</span> 次</span>
+    李氏家谱 · 慎终追远
+  </div>
+
+<script src="js/busuanzi.js"></script>
+<script src="js/github-api.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/lineage.js"></script>
+  <script src="js/detail-modal.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -16,7 +16,7 @@ const Effects = (() => {
   async function init() {
     try {
       const saved = await DB.getSetting("effectsEnabled");
-      if (saved !== null) enabled = saved;
+      if (saved !== null && saved !== undefined) enabled = !!saved;
     } catch (e) {}
     updateToggleUI();
     return enabled;
@@ -152,10 +152,15 @@ const Effects = (() => {
   // ========== 2. 烛光摇曳 ==========
 
   function startCandleGlow() {
-    var tablets = document.querySelectorAll(".tablet");
+    // 先清理旧定时器，避免重复调用造成 interval 泄漏
+    stopCandleGlow();
+    var tablets = document.querySelectorAll(".tablet, .tablet-item");
     tablets.forEach(function (t, i) {
       var id = setInterval(function () {
-        if (!enabled || !document.body.contains(t)) return;
+        if (!enabled || !document.body.contains(t)) {
+          clearInterval(id);
+          return;
+        }
         var intensity = 0.5 + Math.sin(Date.now() / 800 + i * 1.5) * 0.3;
         t.style.boxShadow = "0 0 " + (15 + intensity * 20) +
           "px rgba(255,165,0," + (0.1 + intensity * 0.2) + ")";
@@ -167,13 +172,13 @@ const Effects = (() => {
   function stopCandleGlow() {
     candleIntervals.forEach(function (id) { clearInterval(id); });
     candleIntervals = [];
-    document.querySelectorAll(".tablet").forEach(function (t) { t.style.boxShadow = ""; });
+    document.querySelectorAll(".tablet, .tablet-item").forEach(function (t) { t.style.boxShadow = ""; });
   }
 
   // ========== 3. 星火余烬 ==========
 
   function startEmberGlow() {
-    document.querySelectorAll(".tablet").forEach(function (t) {
+    document.querySelectorAll(".tablet, .tablet-item").forEach(function (t) {
       if (!t.classList.contains("ember-added")) {
         t.classList.add("ember-added");
         var glow = document.createElement("div");
