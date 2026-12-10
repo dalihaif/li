@@ -206,9 +206,23 @@ python -m http.server 8080
 | 项 | 值 |
 |----|-----|
 | 服务 | 容器 `li-family-api`，端口 **5115** |
+| HTTPS 入口 | `https://192.168.1.160:5443/li-api`（经 `dangzheng-https` 的 nginx 反代，供 HTTPS 页面调用） |
 | 源码 | `/vol2/docker/li-api`（本仓库 `api/` 目录） |
 | 配置 | `/vol2/docker/li-api/config.json`（**含 Token，不进镜像、不进仓库**，权限 600） |
 | 接口 | `GET /api/status`、`POST /api/login`、`POST /api/save`、`POST /api/data`、`POST /api/admin` |
+
+**写入服务地址的自动探测**
+
+浏览器端会依次探测以下地址，使用第一个可用的（结果缓存在 localStorage）：
+
+1. 设置页手动填写的地址
+2. 当前站点是内网主机 → 同主机 `:5115`
+3. `http://192.168.1.160:5115`
+4. `https://192.168.1.160:5443/li-api`
+
+> 早期版本直接用 `location.hostname` 拼 `:5115`，在 GitHub Pages 上会指向
+> `dalihaif.github.io:5115`（那里没有代理），且 HTTPS 页面请求 HTTP 接口
+> 可能被浏览器按「混合内容」拦截 → 登录报 *Failed to fetch*。现已改为探测式。
 
 **管理员使用方式**
 
