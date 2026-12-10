@@ -2310,12 +2310,12 @@
         "incenseLit": 3,
         "wineLit": 0,
         "offeringLit": 5,
-        "totalCandles": 6,
-        "totalIncense": 4,
-        "totalWine": 5,
+        "totalCandles": 8,
+        "totalIncense": 9,
+        "totalWine": 6,
         "totalOfferings": 9
       },
-      "updatedAt": "2026-12-10T08:39:09.250Z"
+      "updatedAt": "2026-12-10T08:39:12.919Z"
     },
     {
       "key": "memorial_visitor_logs",
@@ -2379,9 +2379,57 @@
           "action": "candle",
           "timestamp": "2026-12-10T08:39:09.250Z",
           "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "candle",
+          "timestamp": "2026-12-10T08:39:09.747Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "candle",
+          "timestamp": "2026-12-10T08:39:10.143Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "incense",
+          "timestamp": "2026-12-10T08:39:10.828Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "incense",
+          "timestamp": "2026-12-10T08:39:11.263Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "incense",
+          "timestamp": "2026-12-10T08:39:11.676Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "incense",
+          "timestamp": "2026-12-10T08:39:12.035Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "incense",
+          "timestamp": "2026-12-10T08:39:12.277Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "wine",
+          "timestamp": "2026-12-10T08:39:12.919Z",
+          "date": "2026/12/10"
         }
       ],
-      "updatedAt": "2026-12-10T08:39:09.250Z"
+      "updatedAt": "2026-12-10T08:39:12.919Z"
     }
   ]
 }
