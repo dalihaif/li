@@ -133,7 +133,7 @@ const App = {
       if (ageEl) ageEl.textContent = stats.avgAge ? stats.avgAge + '岁' : '—';
 
       await this.loadRecentMembers();
-      this._hideDataError();
+      this._applyDataMode();
     } catch (e) {
       console.error('loadDashboard error:', e);
       this._showDataError(e);
@@ -150,13 +150,29 @@ const App = {
       box = document.createElement('div');
       box.id = 'dataErrorBox';
       box.className = 'data-error-box';
-      const main = document.querySelector('.main-content');
-      if (main && main.firstChild) main.insertBefore(box, main.firstChild);
-      else if (main) main.appendChild(box);
+      const main = document.querySelector('.main-content') || document.body;
+      if (main.firstChild) main.insertBefore(box, main.firstChild);
+      else main.appendChild(box);
     }
     if (!box) return;
     const msg = (err && err.message) || '未知错误';
+
+    // 只读模式：静态数据副本已成功读取，只是没有写回权限
+    if (typeof DB !== 'undefined' && DB.isReadOnly && DB.isReadOnly()) {
+      box.className = 'data-error-box data-info-box';
+      box.innerHTML =
+        '<div class="data-error-icon">👁️</div>' +
+        '<div class="data-error-text">' +
+        '<strong>只读浏览模式</strong>' +
+        '<span>当前展示的是随站点分发的数据副本。配置 GitHub 仓库后即可在线编辑并保存。</span>' +
+        '</div>' +
+        '<button class="btn btn-primary btn-sm" onclick="App.navigateTo(\'settings\')">配置并编辑</button>';
+      box.style.display = 'flex';
+      return;
+    }
+
     const notConfigured = /配置/.test(msg);
+    box.className = 'data-error-box';
     box.innerHTML =
       '<div class="data-error-icon">⚠️</div>' +
       '<div class="data-error-text">' +
@@ -170,6 +186,14 @@ const App = {
   _hideDataError() {
     const box = document.getElementById('dataErrorBox');
     if (box) box.style.display = 'none';
+  },
+
+  /* 根据当前数据模式更新顶部提示条 */
+  _applyDataMode() {
+    const readOnly = typeof DB !== 'undefined' && DB.isReadOnly && DB.isReadOnly();
+    document.body.classList.toggle('readonly-mode', readOnly);
+    if (!readOnly) { this._hideDataError(); return; }
+    this._showDataError(new Error('只读模式'));
   },
 
   /* 首页公告速览 */
@@ -1312,6 +1336,9 @@ const App = {
         try { Effects.startAll(); } catch (e) { }
       }
     }
+
+    /* 顶部提示条：只读模式 / 数据加载失败（所有页面统一） */
+    try { App._applyDataMode(); } catch (e) { /* 忽略 */ }
   },
 
   /* ========== 统计图表 ========== */

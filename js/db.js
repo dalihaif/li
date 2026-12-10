@@ -17,6 +17,7 @@ const DB = (() => {
   let _cache = null;
   let _loaded = false;
   let _saving = false;
+  let _readOnly = false;
   let _saveTimer = null;
   let _savePromise = null;
 
@@ -35,21 +36,66 @@ const DB = (() => {
   }
 
   /* ========== 初始化 ========== */
+  /* 数据来源优先级：
+     ① 已配置 GitHub Token → 走 API，可读可写（当前登录者拥有仓库权限）
+     ② 未配置 → 回退读取同目录的静态 data/family.json（只读模式）
+        该文件随仓库一起分发到 GitHub Pages / NAS，访客无需任何配置即可浏览
+     */
   async function open() {
     if (_loaded) return _cache;
+
     if (!GitHubAPI.isConfigured()) {
-      throw new Error('请先配置 GitHub 仓库信息（点击右上角 ⚙️ 设置）');
+      // 只读模式：读取静态数据副本
+      try {
+        const data = await loadStaticData();
+        _cache = normalize(data);
+        _loaded = true;
+        _readOnly = true;
+        console.log('ℹ️ 未配置 GitHub 仓库，已进入只读模式（读取静态数据副本）');
+        return _cache;
+      } catch (e) {
+        _cache = _emptyData();
+        throw new Error('请先配置 GitHub 仓库信息（点击右上角 ⚙️ 设置）；' +
+          '若为只读浏览，请确认 data/family.json 可访问');
+      }
     }
+
     try {
       const data = await GitHubAPI.loadData();
       _cache = normalize(data);
+      _readOnly = false;
     } catch (e) {
       console.error('❌ 无法从 GitHub 加载数据:', e);
-      _cache = _emptyData();
-      throw e;
+      // API 失败时同样回退到静态副本，保证「至少能看」
+      try {
+        const data = await loadStaticData();
+        _cache = normalize(data);
+        _readOnly = true;
+        console.warn('⚠️ GitHub API 不可用，已回退到静态数据副本（只读）');
+        _loaded = true;
+        return _cache;
+      } catch (e2) {
+        _cache = _emptyData();
+        throw e;
+      }
     }
     _loaded = true;
     return _cache;
+  }
+
+  /* 读取随站点分发的静态数据副本（相对路径，兼容 GitHub Pages 子路径部署） */
+  async function loadStaticData() {
+    const url = 'data/family.json';
+    const resp = await fetch(url, { cache: 'no-cache' });
+    if (!resp.ok) throw new Error('静态数据副本不可用（HTTP ' + resp.status + '）');
+    const text = await resp.text();
+    if (!text || !text.trim()) throw new Error('静态数据副本为空');
+    return JSON.parse(text);
+  }
+
+  /* 是否处于只读模式（未配置仓库，无法写回） */
+  function isReadOnly() {
+    return _readOnly;
   }
 
   function _emptyData() {
@@ -110,6 +156,10 @@ const DB = (() => {
   }
 
   async function _save() {
+    if (_readOnly) {
+      console.warn('ℹ️ 只读模式：未配置 GitHub 仓库，改动仅保存在当前浏览器内存中，不会写回服务器');
+      return;
+    }
     if (_savePromise) {
       // 已有保存在进行，等待其完成后再执行一次（合并期间的多次变更）
       await _savePromise;
@@ -565,5 +615,6 @@ const DB = (() => {
     exportAll, importAll, deleteAll, resetAll,
     getMemorialState, saveMemorialState,
     flush,
+    isReadOnly,
   };
 })();
