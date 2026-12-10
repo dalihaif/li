@@ -238,6 +238,47 @@ python _nas.py run "docker run -d --name li-family --restart unless-stopped -p 5
 
 回滚：`docker tag li-family:backup-<时间戳> li-family:latest && docker rm -f li-family && docker run -d --name li-family --restart unless-stopped -p 5105:80 li-family:latest`
 
+### 数据同步（重要：应用会反向写回 GitHub）
+
+本系统通过 GitHub API 读写仓库中的 `data/family.json`，**每次保存都会在 GitHub 上产生一次提交**
+（提交信息形如 `更新族谱数据`）。因此：
+
+- **线上使用后，GitHub 远端会领先于本地仓库**
+- 本地 `git pull` 会遇到冲突（`data/family.json` 双方都改过）
+
+标准同步流程：
+
+```bash
+# 1. 拉取远端（含应用产生的提交）
+git fetch origin && git merge origin/main
+
+# 2. 合并 data/family.json：业务数据以本地为准，祭奠堂累计计数取较大值
+#    （计数器不可回退；访客日志取并集）
+git checkout --ours data/family.json
+python tools/merge-remote-data.py origin/main
+
+# 3. 提交并推送
+git add data/family.json && git commit -m "merge: 同步线上数据"
+git push origin main
+```
+
+> ⚠️ 合并时**不要**直接用 `git checkout --theirs data/family.json`：
+> 远端可能仍是旧的 21 人版本，会覆盖掉新导入的数据。
+
+### 把数据同步到 NAS
+
+```bash
+# 上传 data/family.json 到 NAS 源码目录
+python _nas.py put data/family.json /tmp/_family.json
+python _nas.py run "cp /tmp/_family.json /vol2/docker/li/data/family.json && rm /tmp/_family.json"
+
+# 重建镜像与容器，使线上内容与源码一致
+cd /vol2/docker/li && docker build -t li-family:sync .
+docker stop li-family && docker rm li-family
+docker tag li-family:sync li-family:latest && docker image rm li-family:sync
+docker run -d --name li-family --restart unless-stopped -p 5105:80 li-family:latest
+```
+
 ---
 
 ## 🌐 浏览器兼容性
