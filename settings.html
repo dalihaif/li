@@ -467,9 +467,17 @@
         box.innerHTML = '✅ 连接成功 · 服务 ' + escapeHtml(d.service || '') +
           ' · 仓库 ' + escapeHtml(d.repo || '') +
           ' · 管理员' + (d.admin_configured ? '已初始化' : '未初始化') +
-          ' · GitHub ' + (d.github_configured ? '已配置' : '未配置');
+          ' · GitHub ' + (d.github_configured ? '已配置' : '未配置') +
+          '<br>实际使用地址：<b>' + escapeHtml(d.using || '') + '</b>';
       } else {
-        box.innerHTML = '❌ 连接失败：' + escapeHtml((r.data && r.data.error) || '未知错误');
+        const err = (r.data && r.data.error) || '未知错误';
+        let html = '❌ 连接失败：' + escapeHtml(err);
+        const probes = (r.data && r.data.probeErrors) || [];
+        if (probes.length) {
+          html += '<br><span style="font-size:0.76rem;">已尝试：' +
+            escapeHtml(probes.join('；')) + '</span>';
+        }
+        box.innerHTML = html;
       }
     }
 
