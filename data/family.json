@@ -129,7 +129,8 @@
       "ancestral_home": "",
       "generation_poem": "",
       "burial_site": "",
-      "avatar": null
+      "avatar": null,
+      "updatedAt": "2026-12-10T08:35:50.495Z"
     },
     {
       "id": 8,
@@ -1615,7 +1616,21 @@
       "updatedAt": "2026-06-22T08:25:17.208Z"
     }
   ],
+  "lifeEvents": [],
+  "photos": [],
   "logs": [
+    {
+      "id": 113,
+      "action": "更新成员",
+      "detail": "李好",
+      "timestamp": "2026-12-10T08:35:50.495Z"
+    },
+    {
+      "id": 112,
+      "action": "更新成员",
+      "detail": "李好",
+      "timestamp": "2026-12-10T08:35:32.639Z"
+    },
     {
       "id": 1,
       "action": "更新成员",
@@ -2283,8 +2298,6 @@
       "timestamp": "2026/6/1 05:44:12"
     }
   ],
-  "lifeEvents": [],
-  "photos": [],
   "settings": [
     {
       "key": "effectsEnabled",
