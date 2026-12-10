@@ -190,8 +190,10 @@ const App = {
 
   /* 根据当前数据模式更新顶部提示条 */
   _applyDataMode() {
-    const readOnly = typeof DB !== 'undefined' && DB.isReadOnly && DB.isReadOnly();
+    const admin = typeof Admin !== 'undefined' && Admin.isLoggedIn && Admin.isLoggedIn();
+    const readOnly = !admin && typeof DB !== 'undefined' && DB.isReadOnly && DB.isReadOnly();
     document.body.classList.toggle('readonly-mode', readOnly);
+    document.body.classList.toggle('admin-logged-in', admin);
     if (!readOnly) { this._hideDataError(); return; }
     this._showDataError(new Error('只读模式'));
   },
@@ -263,13 +265,34 @@ const App = {
     } catch (e) { console.error('loadRecentMembers error:', e); }
   },
 
+  /* 当前是否允许编辑：
+     - 管理员已登录 → 允许（走 NAS 写入代理）
+     - 已配置 GitHub Token → 允许（走 API）
+     - 只读模式 → 不允许 */
+  canEdit() {
+    if (typeof Admin !== 'undefined' && Admin.isLoggedIn && Admin.isLoggedIn()) return true;
+    if (typeof DB !== 'undefined' && DB.isReadOnly && DB.isReadOnly()) return false;
+    return true;
+  },
+
+  /* 生成可安全嵌入双引号 HTML 属性的 JS 字符串字面量。
+     注意：JSON.stringify 会产出 "xx"，直接拼进 onclick="..." 会让 HTML 解析器
+     在内层引号处截断属性，导致点击失效（历史遗留 bug）。 */
+  jsLit(v) {
+    return '\'' + String(v).replace(/\\/g, '\\\\').replace(/'/g, '\\\'') + '\'';
+  },
+
   /* 成员卡片（成员页 / 首页共用） */
   _memberCardHTML(m) {
     const gender = m.gender === 'female' ? 'female' : 'male';
     const genLabel = (m.generation || '?') + '代';
     const age = this.calcAge(m.birth_date, m.death_date);
     const ageStr = age !== '?' ? age + '岁' : '?';
-    return '<div class="member-card" onclick="App.showMemberDetail(' + JSON.stringify(String(m.id)) + ')">' +
+    const id = this.jsLit(m.id);
+    const editBtn = this.canEdit()
+      ? '<button class="member-edit-btn" title="编辑此成员" onclick="event.stopPropagation();App.showMemberForm(' + id + ')">✏️</button>'
+      : '';
+    return '<div class="member-card" onclick="App.showMemberDetail(' + id + ')">' +
       '<div class="member-avatar ' + gender + '">' + this.esc(this.getAvatar(m.name)) + '</div>' +
       '<div class="member-info">' +
       '<div class="member-name">' + this.esc(m.name) + '</div>' +
@@ -278,7 +301,33 @@ const App = {
       '<span class="tag ' + (gender === 'male' ? 'tag-male' : 'tag-female') + '">' + this.genderLabel(m.gender) + '</span>' +
       (m.death_date ? '<span class="tag tag-deceased">故</span>' : '') +
       (m.birth_order ? '<span class="tag tag-gold">' + this.esc(m.birth_order) + '</span>' : '') +
-      '</div></div></div>';
+      '</div></div>' + editBtn + '</div>';
+  },
+
+  /* 成员页顶部：编辑模式提示 */
+  updateEditModeHint() {
+    const hint = document.getElementById('editModeHint');
+    const tip = document.getElementById('editTip');
+    const admin = typeof Admin !== 'undefined' && Admin.isLoggedIn && Admin.isLoggedIn();
+    const editable = this.canEdit();
+
+    if (hint) {
+      if (admin) {
+        hint.textContent = '👤 ' + (Admin.getUser() || '管理员') + ' · 可编辑';
+        hint.className = 'edit-mode-hint on';
+      } else if (editable) {
+        hint.textContent = '✏️ 可编辑';
+        hint.className = 'edit-mode-hint on';
+      } else {
+        hint.textContent = '👁️ 只读';
+        hint.className = 'edit-mode-hint';
+      }
+    }
+    if (tip) {
+      tip.innerHTML = admin
+        ? '已以管理员身份登录，修改会通过 NAS 写入服务保存到 GitHub'
+        : (editable ? '点击卡片上的 ✏️ 可直接编辑成员' : '当前为只读模式，登录管理员后可编辑');
+    }
   },
 
   /* ========== 成员列表 ========== */
@@ -883,12 +932,12 @@ const App = {
       }
       container.innerHTML = deceased.map(m =>
         '<div class="tablet ' + (m.gender === 'female' ? 'tablet-female' : 'tablet-male') +
-        '" onclick="App.showMemberDetail(' + JSON.stringify(String(m.id)) + ')">' +
+        '" onclick="App.showMemberDetail(' + this.jsLit(m.id) + ')">' +
         '<div class="tablet-name">' + this.esc(m.name) + '</div>' +
         '<div class="tablet-generation">' + (m.generation || '?') + '代嗣</div>' +
         '<div class="tablet-dates">' + (m.birth_date || '?') + ' — ' + (m.death_date || '?') + '</div>' +
         '<div class="tablet-actions">' +
-        '<button class="tablet-btn" onclick="event.stopPropagation();App.showMemberDetail(' + JSON.stringify(String(m.id)) + ')">祭</button>' +
+        '<button class="tablet-btn" onclick="event.stopPropagation();App.showMemberDetail(' + this.jsLit(m.id) + ')">祭</button>' +
         '</div></div>').join('');
       if (typeof Effects !== 'undefined') {
         Effects.startCandleGlow();
@@ -917,7 +966,7 @@ const App = {
         '<small class="msg-time">' + this._fmtDate(m.created_at || m.timestamp) + '</small>' +
         '</div>' +
         '<p class="msg-content">' + this.esc(m.content || '') + '</p>' +
-        '<button class="btn btn-sm btn-danger msg-delete" onclick="App.deleteMsg(' + JSON.stringify(String(m.id)) + ')">删除</button>' +
+        '<button class="btn btn-sm btn-danger msg-delete" onclick="App.deleteMsg(' + this.jsLit(m.id) + ')">删除</button>' +
         '</div>').join('');
     }).catch(e => console.error('loadMessages error:', e));
   },
@@ -964,8 +1013,8 @@ const App = {
         '<div class="text-list-item-head">' +
         '<h3>' + this.esc(m.title || '无标题') + '</h3>' +
         '<div class="text-list-item-actions">' +
-        '<button class="btn btn-sm btn-outline" onclick="App.editMotto(' + JSON.stringify(String(m.id)) + ')">编辑</button>' +
-        '<button class="btn btn-sm btn-danger" onclick="App.deleteMotto(' + JSON.stringify(String(m.id)) + ')">删除</button>' +
+        '<button class="btn btn-sm btn-outline" onclick="App.editMotto(' + this.jsLit(m.id) + ')">编辑</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="App.deleteMotto(' + this.jsLit(m.id) + ')">删除</button>' +
         '</div></div>' +
         (m.author ? '<div class="meta">' + this.esc(m.author) + '</div>' : '') +
         '<div class="content">' + this.esc(m.content || '') + '</div>' +
@@ -1056,8 +1105,8 @@ const App = {
         '</div>' +
         '<div class="content">' + this.esc(n.content || '') + '</div>' +
         '<div class="text-list-item-actions">' +
-        '<button class="btn btn-sm btn-outline" onclick="App.editNotice(' + JSON.stringify(String(n.id)) + ')">编辑</button>' +
-        '<button class="btn btn-sm btn-danger" onclick="App.deleteNotice(' + JSON.stringify(String(n.id)) + ')">删除</button>' +
+        '<button class="btn btn-sm btn-outline" onclick="App.editNotice(' + this.jsLit(n.id) + ')">编辑</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="App.deleteNotice(' + this.jsLit(n.id) + ')">删除</button>' +
         '</div></div>').join('');
     }).catch(e => console.error('loadNotices error:', e));
   },
@@ -1339,6 +1388,17 @@ const App = {
 
     /* 顶部提示条：只读模式 / 数据加载失败（所有页面统一） */
     try { App._applyDataMode(); } catch (e) { /* 忽略 */ }
+
+    /* 成员页：编辑模式提示 */
+    try { App.updateEditModeHint(); } catch (e) { /* 忽略 */ }
+
+    /* 管理员登录状态变化 → 刷新编辑入口 */
+    document.addEventListener('admin:change', () => {
+      try { App._applyDataMode(); } catch (e) { }
+      try { App.updateEditModeHint(); } catch (e) { }
+      if (currentPage === 'members') App.loadMembers();
+      if (currentPage === 'dashboard') App.loadRecentMembers();
+    });
   },
 
   /* ========== 统计图表 ========== */

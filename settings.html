@@ -32,6 +32,78 @@
   </nav>
 
   <div class="main-content" style="max-width:680px;">
+    <div class="card" id="adminCard">
+      <div class="card-header">
+        <div class="card-title">🔑 管理员账号</div>
+        <span id="adminStateBadge" class="tag">未登录</span>
+      </div>
+
+      <p style="font-size:0.83rem;color:var(--text-muted);line-height:1.75;margin:0 0 14px;">
+        管理员登录后，可在<b>成员管理</b>页面直接编辑并保存族谱。
+        保存请求经由 NAS 上的写入服务提交到 GitHub —— <b>GitHub Token 保存在服务端，不会下发到浏览器</b>，
+        因此管理员无需在浏览器里存放 Token。
+      </p>
+
+      <div id="adminLoginPanel">
+        <div class="form-group">
+          <label>管理员账号</label>
+          <input type="text" id="admUser" class="form-control" autocomplete="username" placeholder="请输入管理员账号">
+        </div>
+        <div class="form-group">
+          <label>密码</label>
+          <input type="password" id="admPass" class="form-control" autocomplete="current-password" placeholder="请输入密码">
+        </div>
+        <button class="btn btn-primary" id="btnAdmLogin" style="width:100%;">🔓 登录</button>
+      </div>
+
+      <div id="adminPanel" style="display:none;">
+        <div class="admin-info-row">
+          <span>当前管理员</span>
+          <strong id="admCurrentUser">—</strong>
+        </div>
+        <div class="admin-info-row">
+          <span>会话到期</span>
+          <strong id="admExpire">—</strong>
+        </div>
+        <div class="admin-info-row">
+          <span>写入服务</span>
+          <strong id="admApiBase">—</strong>
+        </div>
+
+        <div class="form-group" style="margin-top:16px;">
+          <label>修改账号 / 密码</label>
+        </div>
+        <div class="form-group">
+          <label>当前密码</label>
+          <input type="password" id="admOldPass" class="form-control" placeholder="修改前需验证当前密码">
+        </div>
+        <div class="form-group">
+          <label>新账号（留空则不改）</label>
+          <input type="text" id="admNewUser" class="form-control" placeholder="新的管理员账号">
+        </div>
+        <div class="form-group">
+          <label>新密码（留空则不改，至少 6 位）</label>
+          <input type="password" id="admNewPass" class="form-control" placeholder="至少 6 位">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnAdmChange" style="flex:1;min-width:130px;">💾 保存修改</button>
+          <button class="btn btn-outline" id="btnAdmLogout" style="flex:1;min-width:130px;">🚪 退出登录</button>
+        </div>
+      </div>
+
+      <div id="adminMsg" style="font-size:0.83rem;margin-top:12px;min-height:1.2em;"></div>
+
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-light);">
+        <label style="font-size:0.82rem;color:var(--text-muted);">写入服务地址</label>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <input type="text" id="admApiUrl" class="form-control" style="flex:1;" placeholder="http://192.168.1.160:5115">
+          <button class="btn btn-outline" id="btnAdmApiSave">保存</button>
+          <button class="btn btn-outline" id="btnAdmApiTest">测试</button>
+        </div>
+        <div id="admApiStatus" style="font-size:0.8rem;margin-top:8px;color:var(--text-muted);"></div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-header">
         <div class="card-title">⚙️ GitHub 仓库配置</div>
@@ -133,12 +205,16 @@
   <script src="js/busuanzi.js"></script>
   <script src="js/github-api.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/admin.js"></script>
   <script src="js/db.js"></script>
   <script src="js/effects.js"></script>
 
   <script>
     /* ========== 页面初始化 ========== */
     document.addEventListener('DOMContentLoaded', () => {
+      // 管理员面板
+      try { if (typeof Admin !== 'undefined') bindAdminUI(); } catch (e) { console.error(e); }
+
       // 回显已有配置
       try {
         const saved = localStorage.getItem('github_config');
@@ -313,6 +389,112 @@
       const el = document.getElementById('dataStatus');
       el.style.color = color;
       el.textContent = msg;
+    }
+
+    /* ==================== 管理员账号 ==================== */
+
+    function adminMsg(msg, color) {
+      const el = document.getElementById('adminMsg');
+      if (!el) return;
+      el.innerHTML = '<span style="color:' + (color || 'var(--text-muted)') + '">' + escapeHtml(msg) + '</span>';
+    }
+
+    function renderAdminState() {
+      const logged = Admin.isLoggedIn();
+      const badge = document.getElementById('adminStateBadge');
+      const loginPanel = document.getElementById('adminLoginPanel');
+      const panel = document.getElementById('adminPanel');
+
+      if (badge) {
+        badge.textContent = logged ? '已登录' : '未登录';
+        badge.style.background = logged ? 'rgba(76,175,80,0.15)' : '';
+        badge.style.color = logged ? 'var(--success)' : '';
+      }
+      if (loginPanel) loginPanel.style.display = logged ? 'none' : '';
+      if (panel) panel.style.display = logged ? '' : 'none';
+
+      if (logged) {
+        document.getElementById('admCurrentUser').textContent = Admin.getUser() || '—';
+        const exp = Admin.getExpires();
+        document.getElementById('admExpire').textContent = exp
+          ? new Date(exp).toLocaleString('zh-CN') : '—';
+        document.getElementById('admApiBase').textContent = Admin.getApiBase();
+      }
+      const urlInput = document.getElementById('admApiUrl');
+      if (urlInput && !urlInput.value) urlInput.value = Admin.getApiBase();
+    }
+
+    async function adminLogin() {
+      const u = document.getElementById('admUser').value.trim();
+      const p = document.getElementById('admPass').value;
+      if (!u || !p) { adminMsg('请输入账号和密码', 'var(--danger)'); return; }
+      adminMsg('登录中…', 'var(--text-muted)');
+      const r = await Admin.login(u, p);
+      if (r.ok) {
+        adminMsg('登录成功', 'var(--success)');
+        document.getElementById('admPass').value = '';
+        renderAdminState();
+      } else {
+        adminMsg((r.data && r.data.error) || '登录失败', 'var(--danger)');
+      }
+    }
+
+    async function adminChangeCredentials() {
+      const oldP = document.getElementById('admOldPass').value;
+      const newU = document.getElementById('admNewUser').value.trim();
+      const newP = document.getElementById('admNewPass').value;
+      if (!oldP) { adminMsg('请输入当前密码', 'var(--danger)'); return; }
+      adminMsg('保存中…', 'var(--text-muted)');
+      const r = await Admin.changeCredentials(oldP, newU, newP);
+      if (r.ok) {
+        adminMsg('✅ 修改成功', 'var(--success)');
+        document.getElementById('admOldPass').value = '';
+        document.getElementById('admNewPass').value = '';
+        document.getElementById('admNewUser').value = '';
+        if (newU) { Admin.logout(); Admin.login(newU, newP).then(r2 => { if (r2.ok) { renderAdminState(); } }); }
+        else renderAdminState();
+      } else {
+        adminMsg((r.data && r.data.error) || '修改失败', 'var(--danger)');
+      }
+    }
+
+    async function adminTestApi() {
+      const box = document.getElementById('admApiStatus');
+      box.textContent = '测试中…';
+      const r = await Admin.status();
+      if (r.ok) {
+        const d = r.data || {};
+        box.innerHTML = '✅ 连接成功 · 服务 ' + escapeHtml(d.service || '') +
+          ' · 仓库 ' + escapeHtml(d.repo || '') +
+          ' · 管理员' + (d.admin_configured ? '已初始化' : '未初始化') +
+          ' · GitHub ' + (d.github_configured ? '已配置' : '未配置');
+      } else {
+        box.innerHTML = '❌ 连接失败：' + escapeHtml((r.data && r.data.error) || '未知错误');
+      }
+    }
+
+    function bindAdminUI() {
+      const b = document.getElementById('btnAdmLogin');
+      if (b) b.addEventListener('click', adminLogin);
+      const c = document.getElementById('btnAdmChange');
+      if (c) c.addEventListener('click', adminChangeCredentials);
+      const o = document.getElementById('btnAdmLogout');
+      if (o) o.addEventListener('click', () => { Admin.logout(); renderAdminState(); adminMsg('已退出登录'); });
+      const ps = document.getElementById('btnAdmApiSave');
+      if (ps) ps.addEventListener('click', () => {
+        const v = document.getElementById('admApiUrl').value.trim();
+        Admin.setApiBase(v);
+        adminMsg('服务地址已保存', 'var(--success)');
+        renderAdminState();
+        adminTestApi();
+      });
+      const pt = document.getElementById('btnAdmApiTest');
+      if (pt) pt.addEventListener('click', adminTestApi);
+      const pk = document.getElementById('admPass');
+      if (pk) pk.addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
+
+      renderAdminState();
+      adminTestApi();
     }
   </script>
 </body>

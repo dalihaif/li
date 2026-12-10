@@ -22,3 +22,8 @@ migrated-data.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 写入代理配置（含 GitHub Token 与管理员密码哈希，绝不入库）
+api/config.json
+api/config.json.tmp
+api/.testconfig.json

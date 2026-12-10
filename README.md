@@ -87,7 +87,13 @@ li/
 │   ├── common.css     # 通用样式（导航栏、弹窗、表单）
 │   ├── style.css      # 主题样式（家谱配色、卡片、家族树、世系表、图表）
 │   └── dashboard.css  # 首页快捷功能区
+├── api/               # 写入代理（仅 NAS 部署需要）
+│   ├── app.py         # Flask 服务：登录 / 保存 / 改密
+│   ├── Dockerfile
+│   ├── config.example.json  # 配置模板（真配置不入库）
+│   └── test_api.py    # 自测脚本（26 用例）
 ├── js/
+│   ├── admin.js       # 管理员模块（登录 / 会话 / 代理通信）
 │   ├── common.js      # 通用工具（导航、弹窗、页面名识别）
 │   ├── github-api.js  # GitHub API 封装（读写仓库文件）
 │   ├── db.js          # 数据层（键值表、树构建、统计、保存队列）
@@ -184,6 +190,68 @@ python -m http.server 8080
 - 如果是私有仓库，GitHub Token 需要 `repo` 权限才能读写数据
 - 家人访问时，需要他们各自在浏览器中填写自己的 GitHub Token
 - Docker 部署**不打包 `data/` 目录**，避免明文数据副本外泄
+
+---
+
+### 🔑 管理员账号与后台写入（NAS）
+
+族谱数据存在 **public 仓库**里，GitHub Token 绝不能写进前端代码。
+为此在 NAS 上部署了一个写入代理 `li-family-api`：
+
+```
+浏览器 ──POST /api/login (账号+密码)──▶ 签发会话 token
+       ──POST /api/save  (token+数据)──▶ 服务端用 Token 提交 GitHub
+```
+
+| 项 | 值 |
+|----|-----|
+| 服务 | 容器 `li-family-api`，端口 **5115** |
+| 源码 | `/vol2/docker/li-api`（本仓库 `api/` 目录） |
+| 配置 | `/vol2/docker/li-api/config.json`（**含 Token，不进镜像、不进仓库**，权限 600） |
+| 接口 | `GET /api/status`、`POST /api/login`、`POST /api/save`、`POST /api/data`、`POST /api/admin` |
+
+**管理员使用方式**
+
+1. 点击导航栏右上角 **🔑 管理**（或 ⚙️ 设置页的「管理员账号」卡片）登录
+2. 登录后：成员卡片出现 **✏️** 编辑按钮、「添加成员」可用、顶部显示「👤 账号 · 可编辑」
+3. 修改保存时自动走代理通道，**GitHub Token 不会下发到浏览器**
+4. 设置页可修改账号/密码、查看会话到期时间、测试写入服务连通性
+
+**安全设计**
+
+- 管理员密码用 **PBKDF2-HMAC-SHA256（26 万次迭代）+ 随机盐** 存储，服务端不存明文
+- 会话 token 为 **HMAC 签名**，带过期时间（默认 12 小时）
+- 登录失败限流：同 IP 连错 8 次锁定 5 分钟
+- 代理只读不写数据库，Token 仅存于服务端配置文件
+- 前端**永远不需要**填写 Token 即可编辑保存
+
+**部署 / 重置管理员**
+
+```bash
+# 部署（在 NAS 上）
+cd /vol2/docker/li-api && docker build -t li-family-api .
+docker run -d --name li-family-api --restart unless-stopped \
+  -p 5115:5115 \
+  -v /vol2/docker/li-api/config.json:/app/config.json \
+  -e LI_API_CONFIG=/app/config.json li-family-api
+
+# 初始化 / 重置管理员密码（会覆盖 config.json 里的 admin 段）
+docker run --rm -v /vol2/docker/li-api/config.json:/app/config.json \
+  -e LI_API_CONFIG=/app/config.json li-family-api \
+  python /app/app.py --init-admin <用户名> <密码>
+
+# 代理自测（26 个用例，不联网写 GitHub）
+cd api && python test_api.py
+```
+
+> ⚠️ `api/config.json` 含 GitHub Token，**已在 .gitignore 中排除**。
+> 仓库里只有 `api/config.example.json` 模板。
+
+### 📌 关于 GitHub Pages 版本
+
+GitHub Pages 是纯静态托管，**没有后端**，因此管理员写入代理只对
+**NAS 版（http://192.168.1.160:5105）** 有效。
+Pages 版仍按原有方式：访客只读浏览，编辑需自行填写 GitHub Token。
 
 ---
 

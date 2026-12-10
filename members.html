@@ -35,13 +35,17 @@
     <div class="card">
       <div class="card-header">
         <div class="card-title">成员管理</div>
-        <button class="btn btn-primary" onclick="App.showMemberForm()">添加成员</button>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="editModeHint" class="edit-mode-hint"></span>
+          <button class="btn btn-primary" id="btnAddMember" onclick="App.showMemberForm()">添加成员</button>
+        </div>
       </div>
       <div class="toolbar">
         <div class="search-input">
           <span style="color:var(--text-muted);font-size:0.8rem;">搜</span>
           <input type="text" id="searchInput" placeholder="搜索姓名 / 字 / 号 / 职业 / 地址..." style="font-size:0.85rem;">
         </div>
+        <div class="toolbar-hint" id="editTip"></div>
       </div>
       <div class="toolbar" id="memberFilters">
         <div class="filter-group">
@@ -225,6 +229,7 @@
 <script src="js/busuanzi.js"></script>
 <script src="js/github-api.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/admin.js"></script>
   <script src="js/db.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/detail-modal.js"></script>

@@ -156,6 +156,24 @@ const DB = (() => {
   }
 
   async function _save() {
+    // 管理员已登录 → 走 NAS 写入代理（GitHub Token 留在服务端）
+    if (typeof Admin !== 'undefined' && Admin.isLoggedIn && Admin.isLoggedIn()) {
+      if (_savePromise) {
+        await _savePromise;
+        return _save();
+      }
+      _saving = true;
+      _savePromise = Admin.save(_cache)
+        .then(r => {
+          if (!r.ok) throw new Error(r.data && r.data.error ? r.data.error : '保存失败');
+          console.log('✅ 数据已通过管理员通道保存到 GitHub');
+          return r;
+        })
+        .catch(e => { console.error('❌ 保存失败:', e); throw e; })
+        .finally(() => { _saving = false; _savePromise = null; });
+      return _savePromise;
+    }
+
     if (_readOnly) {
       console.warn('ℹ️ 只读模式：未配置 GitHub 仓库，改动仅保存在当前浏览器内存中，不会写回服务器');
       return;

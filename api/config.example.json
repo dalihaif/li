@@ -1,0 +1,19 @@
+{
+  "github": {
+    "token": "在此填入 GitHub Personal Access Token（需 repo 权限）",
+    "owner": "dalihaif",
+    "repo": "li",
+    "branch": "main",
+    "path": "data/family.json"
+  },
+  "admin": {
+    "username": "laomo",
+    "salt": "",
+    "password_hash": ""
+  },
+  "server": {
+    "secret": "请用 openssl rand -hex 32 生成",
+    "session_hours": 12,
+    "allowed_origins": ["*"]
+  }
+}

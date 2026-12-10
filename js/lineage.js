@@ -136,7 +136,7 @@ const Lineage = (() => {
         const spouses = spouseNamesOf(m);
 
         html += '<tr class="lineage-member-row' + (keywordHit ? '' : ' lineage-dim') + '">' +
-          '<td class="lc-name ' + (male ? 'lc-male' : 'lc-female') + '" onclick="App.showMemberDetail(' + JSON.stringify(String(m.id)) + ')">' +
+          '<td class="lc-name ' + (male ? 'lc-male' : 'lc-female') + '" onclick="App.showMemberDetail(' + App.jsLit(m.id) + ')">' +
           this_esc(m.name) + '</td>' +
           '<td class="lc-gen">' + (m.generation || '?') + '</td>' +
           '<td class="lc-relation">' + (father ? this_esc(father) + ' 之子' : (row.generation === 1 ? '始祖' : '—')) + '</td>' +

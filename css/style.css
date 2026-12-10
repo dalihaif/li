@@ -2356,17 +2356,18 @@ select.form-control { appearance: auto; }
 }
 .data-error-box.data-info-box .data-error-text strong { color: var(--gold-dark); }
 
-/* 只读模式下隐藏/禁用编辑入口 */
-body.readonly-mode .btn-danger,
-body.readonly-mode #btnAddMember { display: none !important; }
+/* 只读模式下隐藏/禁用编辑入口（管理员登录后恢复） */
+body.readonly-mode:not(.admin-logged-in) .btn-danger,
+body.readonly-mode:not(.admin-logged-in) #btnAddMember,
+body.readonly-mode:not(.admin-logged-in) .member-edit-btn { display: none !important; }
 
 /* 祭奠堂操作按钮：只读时置灰并提示 */
-body.readonly-mode .memorial-action-btn {
+body.readonly-mode:not(.admin-logged-in) .memorial-action-btn {
   opacity: 0.45;
   cursor: not-allowed;
   filter: grayscale(0.6);
 }
-body.readonly-mode .memorial-action-btn::after {
+body.readonly-mode:not(.admin-logged-in) .memorial-action-btn::after {
   content: '只读';
   position: absolute;
   inset: 0;
@@ -2378,4 +2379,78 @@ body.readonly-mode .memorial-action-btn::after {
   background: rgba(0,0,0,0.45);
   border-radius: inherit;
 }
-body.readonly-mode .memorial-action-btn { position: relative; overflow: hidden; }
+body.readonly-mode:not(.admin-logged-in) .memorial-action-btn { position: relative; overflow: hidden; }
+
+/* ========== 成员卡片编辑按钮 ========== */
+.member-edit-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  background: rgba(255,255,255,0.92);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+.member-card { position: relative; }
+.member-card:hover .member-edit-btn { opacity: 1; }
+.member-edit-btn:hover {
+  background: var(--gold-light);
+  color: var(--wood-dark);
+  border-color: var(--gold);
+  opacity: 1;
+}
+
+/* ========== 编辑模式提示 ========== */
+.edit-mode-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  background: rgba(0,0,0,0.05);
+  white-space: nowrap;
+}
+.edit-mode-hint.on {
+  color: var(--gold-dark);
+  background: rgba(212,175,55,0.16);
+  font-weight: 600;
+}
+.toolbar-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-left: auto;
+  text-align: right;
+  line-height: 1.5;
+}
+
+/* ========== 管理员面板 ========== */
+.admin-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border-light);
+  font-size: 0.85rem;
+}
+.admin-info-row:last-of-type { border-bottom: none; }
+.admin-info-row span { color: var(--text-muted); }
+.admin-info-row strong { color: var(--text-primary); font-weight: 600; }
+
+/* 导航栏管理员按钮 */
+#adminNavBtn { white-space: nowrap; }
+
+/* 管理员登录后的整体标识 */
+body.admin-logged-in .navbar { box-shadow: 0 2px 12px rgba(212,175,55,0.35); }
