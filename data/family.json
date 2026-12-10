@@ -35,7 +35,7 @@
       "birth_date": "1977-05-19",
       "death_date": null,
       "education": "本科",
-      "career": "档案馆员",
+      "career": "档案馆员（管理员通道测试）",
       "phone": "13988531240",
       "address": "大理大学第一附属医院",
       "bio": "",
@@ -1615,6 +1615,8 @@
       "updatedAt": "2026-06-22T08:25:17.208Z"
     }
   ],
+  "lifeEvents": [],
+  "photos": [],
   "logs": [
     {
       "id": 1,
@@ -2283,8 +2285,6 @@
       "timestamp": "2026/6/1 05:44:12"
     }
   ],
-  "lifeEvents": [],
-  "photos": [],
   "settings": [
     {
       "key": "effectsEnabled",
