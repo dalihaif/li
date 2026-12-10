@@ -2310,11 +2310,12 @@
         "incenseLit": 3,
         "wineLit": 0,
         "offeringLit": 5,
-        "totalCandles": 4,
+        "totalCandles": 6,
         "totalIncense": 4,
         "totalWine": 5,
         "totalOfferings": 9
-      }
+      },
+      "updatedAt": "2026-12-10T08:39:09.250Z"
     },
     {
       "key": "memorial_visitor_logs",
@@ -2366,8 +2367,21 @@
           "action": "offering",
           "timestamp": "2026-12-10T07:04:23.369Z",
           "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "candle",
+          "timestamp": "2026-12-10T08:39:08.325Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796887133086_dtnabf",
+          "action": "candle",
+          "timestamp": "2026-12-10T08:39:09.250Z",
+          "date": "2026/12/10"
         }
-      ]
+      ],
+      "updatedAt": "2026-12-10T08:39:09.250Z"
     }
   ]
 }
