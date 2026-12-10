@@ -918,11 +918,11 @@
         "totalCandles": 4,
         "totalIncense": 4,
         "totalWine": 5,
-        "totalOfferings": 5
+        "totalOfferings": 9
       },
       "id": "_mqn2o5etg2uhd",
       "createdAt": "2026-06-21T00:52:38.885Z",
-      "updatedAt": "2026-12-10T07:04:20.910Z"
+      "updatedAt": "2026-12-10T07:04:23.368Z"
     },
     {
       "key": "memorial_visitor_logs",
@@ -950,11 +950,35 @@
           "action": "wine",
           "timestamp": "2026-12-10T07:04:20.910Z",
           "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796886235493_y4e59i",
+          "action": "offering",
+          "timestamp": "2026-12-10T07:04:21.701Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796886235493_y4e59i",
+          "action": "offering",
+          "timestamp": "2026-12-10T07:04:22.428Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796886235493_y4e59i",
+          "action": "offering",
+          "timestamp": "2026-12-10T07:04:22.911Z",
+          "date": "2026/12/10"
+        },
+        {
+          "visitorId": "v_1796886235493_y4e59i",
+          "action": "offering",
+          "timestamp": "2026-12-10T07:04:23.369Z",
+          "date": "2026/12/10"
         }
       ],
       "id": "_mqn2o5et43vv3",
       "createdAt": "2026-06-21T00:52:38.885Z",
-      "updatedAt": "2026-12-10T07:04:20.910Z"
+      "updatedAt": "2026-12-10T07:04:23.369Z"
     }
   ]
 }
