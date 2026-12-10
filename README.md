@@ -190,9 +190,53 @@ python -m http.server 8080
 ## 🐳 容器化部署（NAS / 服务器）
 
 ```bash
-docker build -t lishi-zupu .
-docker run -d -p 8080:80 --name lishi-zupu lishi-zupu
+docker build -t li-family .
+docker run -d --name li-family --restart unless-stopped -p 5105:80 li-family
 ```
+
+### 线上环境（李海峰 NAS）
+
+| 项 | 值 |
+|----|-----|
+| 主机 | `192.168.1.160`（haif-nas，Debian 12 / fnOS） |
+| 容器 | `li-family`（镜像 `li-family:latest`，nginx:alpine） |
+| 端口 | **5105** → 容器 80 |
+| 源码目录 | `/vol2/docker/li`（Dockerfile 构建上下文） |
+| 访问地址 | http://192.168.1.160:5105/ |
+
+> ⚠️ 同名相近服务注意区分：NAS 上 **5105 = 李氏家谱**（本项目），
+> **5103 = 家族树**（另一个独立的「族谱追溯登记系统」项目，源码与镜像均不同，勿混淆）。
+
+### 升级流程
+
+```bash
+# 1. 本地打包（排除 .git / .workbuddy）
+tar --exclude='.git' --exclude='.workbuddy' -czf /tmp/li-deploy.tar.gz .
+
+# 2. 上传并解压到新目录
+python _nas.py put /tmp/li-deploy.tar.gz /tmp/li-deploy.tar.gz
+python _nas.py run "mkdir -p /vol2/docker/li_new && tar -xzf /tmp/li-deploy.tar.gz -C /vol2/docker/li_new"
+
+# 3. 构建新镜像
+python _nas.py run "cd /vol2/docker/li_new && docker build -t li-family:new ."
+
+# 4. 停旧容器 → 换源码目录 → 换镜像标签 → 起新容器
+python _nas.py run "docker stop li-family && docker rm li-family"
+python _nas.py run "mv /vol2/docker/li /vol2/docker/li_old && mv /vol2/docker/li_new /vol2/docker/li"
+python _nas.py run "docker tag li-family:new li-family:latest"
+python _nas.py run "docker run -d --name li-family --restart unless-stopped -p 5105:80 li-family:latest"
+```
+
+**升级前务必备份**（本次升级已留存，可随时回滚）：
+
+| 备份项 | 位置 |
+|--------|------|
+| 旧源码目录 | `/vol2/docker/_backups/li-src-<时间戳>/` |
+| 旧数据文件 | `/vol2/docker/_backups/family-data-<时间戳>.json` |
+| 旧镜像 | `docker tag li-family li-family:backup-<时间戳>` |
+| 上次源码 | `/vol2/docker/li_old/` |
+
+回滚：`docker tag li-family:backup-<时间戳> li-family:latest && docker rm -f li-family && docker run -d --name li-family --restart unless-stopped -p 5105:80 li-family:latest`
 
 ---
 

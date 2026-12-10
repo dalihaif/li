@@ -7,8 +7,10 @@ COPY index.html lineage.html members.html tree.html memorial.html messages.html 
 COPY css/ /usr/share/nginx/html/css/
 COPY js/ /usr/share/nginx/html/js/
 
-# 注意：不打包 data/ 目录
-# 族谱数据通过 GitHub API 从私有仓库读取，容器内不需要也不应包含明文数据副本。
-# 如需离线演示，可自行挂载 data/ 目录。
+# 数据副本：与仓库中的 data/family.json 保持一致，便于离线查看与核对。
+# 族谱正文的读写走 GitHub API（见 js/github-api.js），本副本不参与业务逻辑。
+# 若不希望在镜像中留有明文副本，删除下面这行并改为挂载卷：
+#   docker run -v /vol2/docker/li/data:/usr/share/nginx/html/data:ro ...
+COPY data/ /usr/share/nginx/html/data/
 
 EXPOSE 80
