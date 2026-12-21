@@ -2311,11 +2311,11 @@
         "wineLit": 0,
         "offeringLit": 5,
         "totalCandles": 16,
-        "totalIncense": 12,
-        "totalWine": 12,
-        "totalOfferings": 19
+        "totalIncense": 17,
+        "totalWine": 24,
+        "totalOfferings": 32
       },
-      "updatedAt": "2026-12-21T01:37:30.228Z"
+      "updatedAt": "2026-12-21T01:37:37.367Z"
     },
     {
       "key": "memorial_visitor_logs",
@@ -2589,9 +2589,189 @@
           "action": "incense",
           "timestamp": "2026-12-21T01:37:30.228Z",
           "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:30.423Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:30.587Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:30.793Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:30.987Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:31.548Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:31.743Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:31.939Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:32.135Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:32.315Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:32.503Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:32.676Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:32.863Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:33.244Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:33.439Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:33.628Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:33.815Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:33.995Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:34.183Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:34.367Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:34.564Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:34.751Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:34.955Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:35.128Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:35.309Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:35.495Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:35.831Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:36.019Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:36.219Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:36.409Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:37.367Z",
+          "date": "2026/12/21"
         }
       ],
-      "updatedAt": "2026-12-21T01:37:30.228Z"
+      "updatedAt": "2026-12-21T01:37:37.367Z"
     }
   ]
 }
