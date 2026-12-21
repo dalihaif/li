@@ -2311,11 +2311,11 @@
         "wineLit": 0,
         "offeringLit": 5,
         "totalCandles": 23,
-        "totalIncense": 30,
-        "totalWine": 25,
-        "totalOfferings": 32
+        "totalIncense": 33,
+        "totalWine": 30,
+        "totalOfferings": 38
       },
-      "updatedAt": "2026-12-21T01:37:46.228Z"
+      "updatedAt": "2026-12-21T01:37:50.300Z"
     },
     {
       "key": "memorial_visitor_logs",
@@ -2895,9 +2895,93 @@
           "action": "wine",
           "timestamp": "2026-12-21T01:37:46.228Z",
           "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:46.746Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:46.947Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:47.155Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:47.328Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "wine",
+          "timestamp": "2026-12-21T01:37:47.487Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:47.977Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:48.183Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:48.409Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:48.815Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:48.999Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "offering",
+          "timestamp": "2026-12-21T01:37:49.187Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:49.839Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:50.067Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:50.300Z",
+          "date": "2026/12/21"
         }
       ],
-      "updatedAt": "2026-12-21T01:37:46.229Z"
+      "updatedAt": "2026-12-21T01:37:50.300Z"
     }
   ]
 }
