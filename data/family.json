@@ -2311,11 +2311,11 @@
         "wineLit": 0,
         "offeringLit": 5,
         "totalCandles": 21,
-        "totalIncense": 20,
+        "totalIncense": 30,
         "totalWine": 24,
         "totalOfferings": 32
       },
-      "updatedAt": "2026-12-21T01:37:39.147Z"
+      "updatedAt": "2026-12-21T01:37:43.180Z"
     },
     {
       "key": "memorial_visitor_logs",
@@ -2817,9 +2817,69 @@
           "action": "candle",
           "timestamp": "2026-12-21T01:37:39.147Z",
           "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:41.061Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:41.368Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:41.577Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:41.815Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:42.028Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:42.219Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:42.604Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:42.810Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:42.996Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:43.180Z",
+          "date": "2026/12/21"
         }
       ],
-      "updatedAt": "2026-12-21T01:37:39.147Z"
+      "updatedAt": "2026-12-21T01:37:43.180Z"
     }
   ]
 }
