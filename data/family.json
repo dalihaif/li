@@ -2310,12 +2310,12 @@
         "incenseLit": 3,
         "wineLit": 0,
         "offeringLit": 5,
-        "totalCandles": 16,
-        "totalIncense": 17,
+        "totalCandles": 21,
+        "totalIncense": 20,
         "totalWine": 24,
         "totalOfferings": 32
       },
-      "updatedAt": "2026-12-21T01:37:37.367Z"
+      "updatedAt": "2026-12-21T01:37:39.147Z"
     },
     {
       "key": "memorial_visitor_logs",
@@ -2769,9 +2769,57 @@
           "action": "incense",
           "timestamp": "2026-12-21T01:37:37.367Z",
           "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:37.567Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:37.776Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "incense",
+          "timestamp": "2026-12-21T01:37:37.939Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "candle",
+          "timestamp": "2026-12-21T01:37:38.309Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "candle",
+          "timestamp": "2026-12-21T01:37:38.515Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "candle",
+          "timestamp": "2026-12-21T01:37:38.728Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "candle",
+          "timestamp": "2026-12-21T01:37:38.928Z",
+          "date": "2026/12/21"
+        },
+        {
+          "visitorId": "v_1797817040704_y24wg7",
+          "action": "candle",
+          "timestamp": "2026-12-21T01:37:39.147Z",
+          "date": "2026/12/21"
         }
       ],
-      "updatedAt": "2026-12-21T01:37:37.367Z"
+      "updatedAt": "2026-12-21T01:37:39.147Z"
     }
   ]
 }
